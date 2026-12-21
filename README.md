@@ -6,7 +6,7 @@ Landing page imersiva de uma marca fictícia de carregadores para veículos elé
 
 > Voltio é uma marca inventada. Preços, prazos e especificações do produto são fictícios, e nenhum formulário envia dados.
 
-**Deploy:** ainda não publicado · **Arquitetura:** [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
+**Deploy:** [voltio-rust.vercel.app](https://voltio-rust.vercel.app) · **Arquitetura:** [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
 
 ## O problema
 
