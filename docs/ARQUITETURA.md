@@ -1,0 +1,212 @@
+# Arquitetura da Voltio
+
+Este documento explica como o código está organizado, por onde os dados passam e quais regras manter ao mudar algo. Para a visão geral do projeto, veja o [README](../README.md).
+
+## Visão geral
+
+A Voltio é uma página única, gerada com Vite e servida como arquivos estáticos. Não há backend, rotas nem chamadas de API: preços, mapa e formulários são locais e fictícios.
+
+A ideia central é separar o que muda **a cada frame** do que muda **quando o usuário escolhe algo**. O primeiro grupo não passa pelo React.
+
+```mermaid
+flowchart LR
+  scroll["Scroll (Lenis)"] --> st["ScrollTrigger"]
+  mouse["Mouse"] --> gsap["GSAP"]
+  st --> motion["motion.ts<br/>objeto mutável"]
+  gsap --> motion
+  motion -->|"useFrame lê a cada frame"| r3f["Cenas 3D"]
+  st -->|"só quando o passo muda"| ui["Interface React"]
+  clique["Cliques e formulários"] --> zustand["Stores Zustand"]
+  zustand --> ui
+  zustand --> r3f
+```
+
+## Pastas
+
+| Pasta | Responsabilidade |
+|---|---|
+| `src/sections` | Uma seção da página por arquivo: conteúdo, layout e linha do tempo do scroll. `Fleet.tsx` tem duas: a vitrine 3D e o planejador |
+| `src/components` | Peças reutilizáveis de interface, carrinho, navegação e a ponte com o 3D (`Product3D.tsx`) |
+| `src/three` | Cenas, modelos, luzes e câmeras. É o conteúdo do arquivo carregado sob demanda |
+| `src/store` | Estado global em Zustand |
+| `src/lib` | Código sem interface: configuração do GSAP, scroll suave, valores por frame, simulação da frota |
+
+`App.tsx` monta a página nesta ordem: navegação, seções, painel do carrinho e, por último, o Canvas 3D.
+
+## Estado
+
+Há quatro lugares para guardar estado. A frequência de mudança e quem precisa ler definem qual usar.
+
+| Onde | O que guarda | Muda | Persiste |
+|---|---|---|---|
+| `lib/motion.ts` | Scroll, mouse, raio-x, carga, vista explodida | A cada frame | Não |
+| `store/configurator.ts` | Cor, acabamento, potência e foco da câmera | Por clique | Não |
+| `store/cart.ts` | Itens, painel aberto e visita pedida | Por clique | Só os itens, em `localStorage` (`voltio-cart`) |
+| `store/playback.ts` | Pausa dos movimentos contínuos | Por clique | Não |
+
+O que interessa a uma seção só, como os valores das calculadoras, fica em `useState` dentro dela.
+
+A potência do configurador é lida em vários pontos: preço, CTA, tela do carregador, tempo de recarga em Veículos e prazo de retorno em Economia. Por isso é global.
+
+## Animação e scroll
+
+`src/lib/gsap.ts` registra os plugins e é o único lugar de onde o GSAP deve ser importado. O Lenis roda no ticker do GSAP (`src/lib/smoothScroll.ts`), para que o scroll suave e o ScrollTrigger usem o mesmo relógio.
+
+### Quando uma seção fica fixa
+
+Quatro seções usam pin: Eficiência, Veículos, Frotas e Por dentro. O pin só liga quando o usuário aceita movimento e a tela comporta o conteúdo:
+
+| Largura | Altura mínima |
+|---|---|
+| 1024 px ou mais | 700 px |
+| 768 px ou mais | 880 px |
+| 360 a 767 px | 880 px |
+
+Muitos celulares têm menos de 880 px de altura útil e, portanto, veem a versão em fluxo normal. Essa versão precisa ser completa: textos acessíveis e veículos e peças do 3D já no estado final. Em Frotas, os botões escolhem de qual veículo os textos aparecem.
+
+O GSAP adiciona a classe `is-pinned` à seção fixa, e o CSS usa essa classe para trocar o layout. Quando a condição deixa de valer, `gsap.matchMedia` desfaz as animações, e o código restaura a classe e os valores de `motion`.
+
+### Como o scroll chega ao 3D
+
+Exemplo de Veículos:
+
+1. O ScrollTrigger informa o progresso da seção, de 0 a 1.
+2. `onUpdate` converte esse número em valores com significado, como `motion.vehicles.car.xray` e `motion.vehicles.car.charge`.
+3. No frame seguinte, `useFrame` lê os valores e ajusta câmera, transparência e células da bateria.
+4. O texto só muda quando o progresso cruza o limite de um passo, com `setStep`.
+
+## 3D
+
+### Um Canvas, seis cenas
+
+`three/Scene.tsx` cria um Canvas fixo sobre a página, sem eventos de ponteiro. Cada cena é uma `<View>` do Drei, que acompanha um elemento do DOM e desenha só dentro do retângulo dele.
+
+| Cena | Componente | Lê de `motion` |
+|---|---|---|
+| Hero | `ChargerView` (`hero`) | `mouse`, `idleTime` |
+| Eficiência | `ChargerView` (`spin`) | `spin`, `idleTime` |
+| Por dentro | `ChargerView` (`explode`) | `explode`, `activePart` |
+| Configurador | `ChargerView` (`config`) | `idleTime` (a câmera segue o foco escolhido na store) |
+| Veículos | `VehicleView` | `vehicles`, `mouse`, `idleTime` |
+| Frotas | `FleetView` | `fleet`, `mouse`, `idleTime` |
+
+Uma cena fora da tela não é desenhada, mas o loop do Canvas continua e os `useFrame` dela ainda rodam. Esses callbacks precisam ser baratos e não devem criar objetos a cada frame.
+
+### Modelos
+
+Não há arquivos `.glb`. Os modelos são geometrias do Three.js montadas em código.
+
+- **Carregador:** seis grupos, um por peça. `EXPLODE_OFFSETS` define para onde cada um vai, na mesma ordem dos rótulos de `sections/Exploded.tsx`.
+- **Veículos:** a carroceria usa materiais que ficam transparentes no raio-x (`useShellMaterials`), e a bateria usa `BatteryCells`.
+
+Cada pack de bateria é um `InstancedMesh`, ou seja, uma única chamada de desenho:
+
+| Veículo | Packs | Células |
+|---|---:|---:|
+| Carro | 1 | 55 |
+| Moto | 2 | 30 |
+| Van | 1 | 70 |
+| Ônibus | 3 | 144 |
+| Caminhão | 2 | 84 |
+
+### Carregamento e falhas
+
+```mermaid
+flowchart TD
+  A["Seção pede uma cena"] --> B{"Há WebGL?"}
+  B -- Não --> F["Ilustração SVG"]
+  B -- Sim --> C["React.lazy baixa o arquivo do 3D"]
+  C -- Carregando --> F
+  C -- Erro --> F
+  C -- Pronto --> D["Cena 3D"]
+```
+
+`Product3D.tsx` é a única ponte entre a interface e `src/three`. Importar `src/three` direto de uma seção, fora de `import type`, coloca o Three.js no JS inicial, que passa de 149 KB para 423 KB (gzip).
+
+## Carrinho
+
+O `id` de um item combina potência, cor e acabamento, como `home-11-volt-fosco`. Adicionar a mesma combinação soma a quantidade, e uma combinação diferente vira outro item.
+
+Com o painel aberto, o restante da página fica `inert` e o Lenis para. "Agendar visita técnica" esvazia o carrinho e mostra a confirmação, sem enviar nada.
+
+O conteúdo do `localStorage` ainda é lido sem validação de formato.
+
+## Voltio Fleet: simulação da frota
+
+`lib/fleetSim.ts` não depende de React. `createSim()` devolve o estado e a função `step(dt)`, e `sections/FleetMap.tsx` a chama a cada frame e desenha o SVG.
+
+A cidade é um grafo de cruzamentos e ruas, cortado por um rio com poucas travessias. Cada veículo alterna entre três modos:
+
+```mermaid
+stateDiagram-v2
+  state "Em rota" as route
+  state "Indo recarregar" as toStation
+  state "Carregando" as charging
+  [*] --> route
+  route --> toStation: bateria abaixo de 25%
+  toStation --> toStation: estação lotou, nova rota
+  toStation --> charging: chegou e há vaga
+  charging --> route: bateria em 95%
+```
+
+- **Escolha da estação:** a mais próxima por rua (Dijkstra) entre as que têm vaga e a potência mínima do veículo, que é de 60 kW para a van e 150 kW para ônibus e caminhão.
+- **Sem estação disponível:** o veículo segue como está e tenta de novo.
+- **Repetível:** o gerador de números aleatórios tem semente fixa, o que facilita escrever testes.
+- **Custo:** a simulação para quando o painel sai da tela ou o usuário a pausa. Enquanto roda, `FleetMap` renderiza a cada frame. É a exceção à regra de não passar frames pelo React, aceitável por ser um SVG pequeno e isolado.
+
+## Cálculos
+
+As premissas aparecem na própria página, para o visitante poder conferir.
+
+**Economia** (`sections/Economy.tsx`), com 11 km/L e 16 kWh/100 km:
+
+- Gasolina por mês = km ÷ 11 × preço do litro
+- Energia por mês = km × 16 ÷ 100 × tarifa
+- Prazo de retorno = preço do carregador ÷ economia mensal, sem incluir a instalação
+
+**Planejador de frota** (`FleetPlanner`, em `sections/Fleet.tsx`), com 92% de eficiência na recarga:
+
+- Energia por noite = veículos × km por dia × kWh/km ÷ 0,92
+- Carregadores = energia ÷ (potência × horas paradas), arredondado para cima e limitado ao número de veículos
+- Pico sem gestão = veículos × potência do carregador
+- Pico com gestão = energia ÷ horas paradas, limitado ao pico sem gestão
+
+## Estilo
+
+Cores, fontes e raios são tokens no `@theme` de `src/index.css`. O verde `volt` fica reservado para energia e ação principal.
+
+Botões, chips, opções e sliders vêm de `Button`, `IconButton`, `Chip`, `OptionCard` e `RangeField`. Ainda há cores hexadecimais repetidas fora dos tokens, principalmente nos SVGs e materiais 3D.
+
+## Decisões e custos
+
+| Decisão | Ganho | Custo |
+|---|---|---|
+| Vite, sem Next.js | Build simples e arquivos estáticos | Sem HTML renderizado no servidor |
+| Canvas único com `<View>` | Um só contexto WebGL | O Canvas cobre a página e exige cuidado com `z-index` |
+| Valores por frame fora do React | Nenhum re-render por scroll no 3D | Mudanças em `motion` não aparecem no React DevTools |
+| Modelos em código | Peças controláveis, nada extra para baixar | Menos detalhe, e mudar a forma exige editar código |
+| Mapa simulado | Sem chave de API nem custo | Não usa ruas nem trânsito reais |
+
+## Regras ao mudar o código
+
+1. Importe o GSAP de `src/lib/gsap.ts` e crie animações dentro de `useGSAP`, para que sejam desfeitas ao desmontar.
+2. Use `PIN_OK` ou `PIN_CONDITIONS` em toda seção fixa e confira a versão sem pin.
+3. Em movimentos contínuos do 3D, use `motion.idleTime`, não o relógio do Three.js. É o que faz o botão de pausa funcionar.
+4. Toda cena 3D precisa de `label` e de uma alternativa sem WebGL.
+5. Bordas de controles usam `edge`, não `line`, que não tem contraste suficiente.
+
+### Exemplo: adicionar uma cor ao carregador
+
+Inclua um item em `COLORS`, em `src/store/configurator.ts`:
+
+```ts
+{ id: 'cobre', name: 'Cobre', hex: '#b0683f' },
+```
+
+O configurador, o 3D, o CTA e o carrinho passam a usar a cor sem outra mudança.
+
+## O que ainda não existe
+
+- **Testes automatizados.** `fleetSim.ts` e as contas das calculadoras são os melhores pontos de partida.
+- **Integração contínua e deploy.** Os cabeçalhos de segurança devem entrar junto com o deploy.
+- **Backend.** Se os formulários passarem a enviar dados, será preciso validar no servidor, recalcular preços, conter spam e tratar os dados conforme a LGPD.

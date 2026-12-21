@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  /* Grafite neutro: o verde fica reservado para energia (estado de carga, ação principal) */
+  --color-ink: #050908;
+  --color-deep: #0a100f;
+  --color-surface: #111a18;
+  --color-line: #1f2b28;
+  /* borda de controles (campos, opções, botões): pelo menos 3:1 sobre os fundos escuros */
+  --color-edge: #6a7a75;
+  --color-volt: #3df5a0;
+  --color-volt-hover: #6bffba;
+  --color-volt-dim: #1f9d63;
+  --color-mist: #eef3f1;
+  --color-titanium: #b9c4bf;
+  --color-muted: #8c9b96;
+  --color-paper: #f2f6f3;
+  --color-paper-muted: #4a5f55;
+  --color-paper-line: #dbe5df;
+  --color-heat: #ff8a4c;
+  --radius-panel: 32px;
+  --radius-panel-sm: 28px;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-mist);
+  -webkit-font-smoothing: antialiased;
+}
+
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+body { font-family: var(--font-sans); }
+
+::selection { background: var(--color-volt); color: var(--color-ink); }
+
+:focus-visible {
+  outline: 2px solid var(--color-volt);
+  outline-offset: 3px;
+}
+
+@layer base {
+  /* na camada base, para não vencer rounded-full: só arredonda o foco de quem não tem raio */
+  :focus-visible { border-radius: 6px; }
+  /* o Tailwind 4 deixa a seta nos botões; aqui eles se comportam como os links */
+  button:not(:disabled) { cursor: pointer; }
+}
+
+/* SplitText: linhas mascaradas para o efeito de revelação */
+.split-line { overflow: clip; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+
+
+@media (prefers-reduced-motion: reduce) {
+  /* 0s e não 0.01ms: qualquer transição de visibility impede o foco programático no mesmo quadro */
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0.01ms !important; }
+}
+
+/* seção que recebe foco por um link interno: o destino já está visível */
+section[tabindex="-1"]:focus { outline: none; }
+
+/* Vista explodida fixa: só a peça ativa mostra a descrição. As outras ficam
+   recolhidas, mas continuam no DOM para leitores de tela. */
+.is-pinned .part-desc {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.5s, opacity 0.5s;
+}
+.is-pinned [data-active] .part-desc { max-height: 5rem; opacity: 1; }
+
+/* Contorno do título do hero antes de "carregar" */
+.charge-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.25px #2c3d38;
+}
+/* preenchimento do título: titânio escovado, com reflexo de luz no topo */
+.titanium-fill {
+  background: linear-gradient(180deg, #ffffff 0%, #dfe7e3 38%, #9eaba6 62%, #e9efec 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .charge-outline { -webkit-text-stroke: 0; }
+}
+
+/* Vidro: painel com borda iluminada no topo, como uma lâmina com chanfro */
+.glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.012));
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 40px 80px -40px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+/* Grão de filme sutil sobre a página, tira o aspecto "chapado" das superfícies */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Faixa de luz que corre a borda de cima das seções escuras */
+.horizon {
+  background: radial-gradient(60% 100% at 50% 0%, rgb(61 245 160 / 0.10), transparent 70%);
+}
+
+input[type="range"] { accent-color: var(--color-volt); }
