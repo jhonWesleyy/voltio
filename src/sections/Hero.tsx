@@ -57,7 +57,7 @@ export function Hero() {
         </div>
         <div data-hero-stage className="relative z-40 h-[380px] sm:h-[460px] md:h-[600px]">
           <Product3D mode="hero" label="Carregador Voltio Home em 3D: corpo grafite com tela, anel de status verde e cabo" className="absolute inset-0 h-full w-full" />
-          <SessionCard className="absolute bottom-2 left-0 hidden sm:block md:-left-[14%] md:bottom-[12%]" />
+          <SessionCard className="absolute bottom-2 left-0 hidden sm:block md:-left-4 md:bottom-[12%] xl:-left-[14%]" />
         </div>
       </div>
 
