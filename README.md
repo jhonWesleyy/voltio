@@ -18,8 +18,8 @@ O projeto usa scroll e 3D para mostrar essas coisas e, em volta disso, precisa f
 
 | Seção | O que o visitante faz | O que demonstra |
 |---|---|---|
-| Hero | Move o mouse e inclina o carregador | 3D reagindo ao cursor, título que se preenche como uma bateria |
-| Eficiência | Rola a página e o carregador dá uma volta completa | Seção fixa (pin) com cinco textos sincronizados |
+| Hero | Move o mouse para inclinar o carregador, ou arrasta para girar | 3D reagindo ao cursor e ao toque, título que se preenche como uma bateria |
+| Eficiência | Rola a página e o carregador dá uma volta completa | Seção presa ao scroll com cinco textos sincronizados |
 | Veículos | Vê carro e moto virarem raio-x e carregarem | Câmera, materiais e células da bateria ligados ao scroll |
 | Frotas | Compara van, ônibus e caminhão | Mesma técnica com três modelos e atalhos por botão |
 | Por dentro | Separa o carregador em seis peças | Vista explodida com rótulos sincronizados |
@@ -72,7 +72,13 @@ Vite em vez de Next.js porque o projeto é uma única página, sem rotas nem dad
 
 **Problema:** uma seção fixa ocupa exatamente a altura da tela. Em janelas baixas, ou com zoom, parte do texto ficava inacessível.
 
-**Solução:** o pin só liga quando o conteúdo cabe (`PIN_OK`, em `src/lib/gsap.ts`). Fora disso, a mesma seção volta ao fluxo normal, com os textos acessíveis e veículos e peças do 3D já no estado final.
+**Solução:** cada seção escolhe um de três modos, definidos em `src/lib/gsap.ts`. Em telas largas e altas, a seção inteira fica fixa. No celular, só o 3D fica preso no topo e os textos rolam por baixo, então a animação acompanha o dedo e nada é cortado. Com movimento reduzido, ou em telas baixas demais, tudo volta ao fluxo normal, com o 3D já no estado final.
+
+### Girar o modelo sem travar a rolagem
+
+**Problema:** no celular não há cursor, e um gesto sobre o 3D podia disputar com a rolagem da página.
+
+**Solução:** arrastar na horizontal gira o modelo, com inércia, e na vertical continua rolando a página (`touch-action: pan-y`). Depois de solto, o modelo volta ao ângulo da cena.
 
 ### Modelos com peças separadas, sem arquivo para baixar
 
@@ -89,8 +95,8 @@ Vite em vez de Next.js porque o projeto é uma única página, sem rotas nem dad
 | Por quadro, exterior | Antes | Depois |
 |---|---:|---:|
 | Carro, chamadas de desenho | 73 | **30** |
-| Carro, triângulos | 19 mil | 68 mil |
-| Caminhão, chamadas de desenho | 97 | **44** |
+| Carro, triângulos | 19 mil | 88 mil |
+| Caminhão, chamadas de desenho | 97 | **45** |
 | Caminhão, triângulos | 18 mil | 78 mil |
 
 São mais triângulos e menos chamadas, porque as peças com o mesmo material foram unidas. O tempo por quadro ainda precisa ser medido num celular real.
@@ -108,15 +114,15 @@ O 3D fica num arquivo separado, carregado com `React.lazy`. Para medir o efeito,
 | Lighthouse Performance, celular | 54 | **64** |
 | Lighthouse Performance, desktop | 60 | 60 |
 
-Na versão com divisão, o 3D chegava depois, em outros 275 KB (gzip); hoje são 288 KB. Lighthouse também deu 100 em Acessibilidade, Boas práticas e SEO.
+Na versão com divisão, o 3D chegava depois, em outros 275 KB (gzip); hoje são 289 KB, e o JS inicial, 150 KB. Lighthouse também deu 100 em Acessibilidade, Boas práticas e SEO.
 
 **Como foi medido:** Lighthouse 13.9.1, mediana de 3 execuções, servidor local com gzip, em 21/12/2026, antes da revisão dos modelos 3D. A máquina **não tinha placa de vídeo**, então o WebGL rodou na CPU e o tempo de bloqueio ficou alto demais (acima de 16 s). Isso puxa a nota de Performance para baixo, por isso ela precisa ser medida de novo no deploy, num aparelho comum.
 
-Outras medidas no código: `dpr` limitado a 2 (1,5 em telas de toque), antialias desligado em telas de toque, sombras e ambiente calculados uma vez e simulação da frota parada fora da tela.
+Outras medidas no código: `dpr` limitado a 2, menos células de bateria (e maiores) em telas de toque, sombras e ambiente calculados uma vez e simulação da frota parada fora da tela.
 
 ## Acessibilidade
 
-- Com `prefers-reduced-motion`, não há scroll suave, pin nem revelações, e a vista explodida já aparece aberta.
+- Com `prefers-reduced-motion`, não há scroll suave, seções presas nem revelações, e a vista explodida já aparece aberta.
 - Um botão pausa os movimentos contínuos do hero e do 3D.
 - Cada cena 3D tem descrição em texto. Sem WebGL, uma ilustração em SVG ocupa o lugar.
 - Configurador com `input type="radio"` nativos, navegável por setas e com foco visível.
