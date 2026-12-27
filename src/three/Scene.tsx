@@ -1,6 +1,5 @@
 import { Canvas } from '@react-three/fiber'
 import { View } from '@react-three/drei'
-import { isCoarsePointer } from '../lib/device'
 
 /**
  * Canvas único, fixo sobre a página e sem eventos de ponteiro. Cada <View>
@@ -8,13 +7,13 @@ import { isCoarsePointer } from '../lib/device'
  * não são renderizadas.
  */
 export default function Scene() {
-  const mobile = isCoarsePointer()
   return (
     <Canvas
-      className="!fixed inset-0 !pointer-events-none"
-      style={{ position: 'fixed', inset: 0, zIndex: 30, pointerEvents: 'none' }}
-      dpr={mobile ? [1, 1.5] : [1, 2]}
-      gl={{ antialias: !mobile, alpha: true, powerPreference: 'high-performance' }}
+      className="!pointer-events-none"
+      // lvh: a altura não muda quando a barra do navegador some, e o canvas não é recriado no meio da rolagem
+      style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100lvh', zIndex: 30, pointerEvents: 'none' }}
+      dpr={[1, 2]}
+      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       eventSource={document.getElementById('root')!}
     >
       <View.Port />

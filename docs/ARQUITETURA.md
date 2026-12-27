@@ -35,11 +35,12 @@ flowchart LR
 
 ## Estado
 
-Há quatro lugares para guardar estado. A frequência de mudança e quem precisa ler definem qual usar.
+Há cinco lugares para guardar estado. A frequência de mudança e quem precisa ler definem qual usar.
 
 | Onde | O que guarda | Muda | Persiste |
 |---|---|---|---|
 | `lib/motion.ts` | Scroll, mouse, raio-x, carga, vista explodida | A cada frame | Não |
+| `lib/drag.ts` | Giro de cada modelo ao arrastar, com inércia | A cada frame | Não |
 | `store/configurator.ts` | Cor, acabamento, potência e foco da câmera | Por clique | Não |
 | `store/cart.ts` | Itens, painel aberto e visita pedida | Por clique | Só os itens, em `localStorage` (`voltio-cart`) |
 | `store/playback.ts` | Pausa dos movimentos contínuos | Por clique | Não |
@@ -54,17 +55,17 @@ A potência do configurador é lida em vários pontos: preço, CTA, tela do carr
 
 ### Quando uma seção fica fixa
 
-Quatro seções usam pin: Eficiência, Veículos, Frotas e Por dentro. O pin só liga quando o usuário aceita movimento e a tela comporta o conteúdo:
+Eficiência, Veículos, Frotas e Por dentro contam uma história no scroll. `sceneMode` escolhe um de três modos:
 
-| Largura | Altura mínima |
-|---|---|
-| 1024 px ou mais | 700 px |
-| 768 px ou mais | 880 px |
-| 360 a 767 px | 880 px |
+| Modo | O que fica preso | Quando |
+|---|---|---|
+| `pin` | A seção inteira, e os textos se revezam | 1024 × 700 px ou mais, ou 768 × 880 px ou mais |
+| `sticky` | Só o 3D, com `position: sticky`; os textos rolam | Abaixo de 768 px de largura, com 480 px de altura ou mais; a partir de 768 px, com 320 px ou mais |
+| `static` | Nada, e o 3D já aparece no estado final | Movimento reduzido ou tela mais baixa que isso |
 
-Muitos celulares têm menos de 880 px de altura útil e, portanto, veem a versão em fluxo normal. Essa versão precisa ser completa: textos acessíveis e veículos e peças do 3D já no estado final. Em Frotas, os botões escolhem de qual veículo os textos aparecem.
+O celular usa `sticky`. Nesse modo os textos têm alturas parecidas, mas os passos da animação não: `alignToSteps` converte o progresso dos textos no da animação, e `stepsToStory` faz o inverso para os botões que saltam até um veículo.
 
-O GSAP adiciona a classe `is-pinned` à seção fixa, e o CSS usa essa classe para trocar o layout. Quando a condição deixa de valer, `gsap.matchMedia` desfaz as animações, e o código restaura a classe e os valores de `motion`.
+A seção recebe a classe `is-pinned` ou `is-sticky`, e o CSS usa essa classe para trocar o layout. Quando a condição deixa de valer, `gsap.matchMedia` desfaz as animações, e o código restaura a classe e os valores de `motion`.
 
 ### Como o scroll chega ao 3D
 
@@ -90,6 +91,8 @@ Exemplo de Veículos:
 | Veículos | `VehicleView` | `vehicles`, `mouse`, `idleTime` |
 | Frotas | `FleetView` | `fleet`, `mouse`, `idleTime` |
 
+Todas somam o giro de `drag`. Os gestos são lidos no elemento do DOM (`useDrag`, em `Product3D.tsx`), não no Canvas.
+
 Uma cena fora da tela não é desenhada, mas o loop do Canvas continua e os `useFrame` dela ainda rodam. Esses callbacks precisam ser baratos e não devem criar objetos a cada frame.
 
 ### Modelos
@@ -97,17 +100,32 @@ Uma cena fora da tela não é desenhada, mas o loop do Canvas continua e os `use
 Não há arquivos `.glb`. Os modelos são geometrias do Three.js montadas em código.
 
 - **Carregador:** seis grupos, um por peça. `EXPLODE_OFFSETS` define para onde cada um vai, na mesma ordem dos rótulos de `sections/Exploded.tsx`.
-- **Veículos:** a carroceria usa materiais que ficam transparentes no raio-x (`useShellMaterials`), e a bateria usa `BatteryCells`.
+- **Veículos:** cada carroceria é uma superfície única, gerada por `buildBody` a partir de curvas (cintura, capô, teto) e das caixas de roda. As normais são calculadas na própria curva, para o reflexo correr liso.
+- **Vidros, portas, faróis e filetes:** não são peças. `buildMasks` os desenha em canvas, em metros, e o shader de `createShellMaterial` os projeta na lataria. Por isso ficam rentes e nítidos.
+- **Raio-x:** o mesmo material fica transparente conforme o ângulo de visão, o que mantém o contorno legível.
+- **Bateria:** `BatteryPack` monta bandeja, travessas, barramentos de cobre e eletrônica. Carro e moto usam células cilíndricas; a frota usa prismáticas.
+- **Luz:** `Studio.tsx` tem os painéis refletidos na pintura e o chão, com a sombra pintada uma vez em canvas.
 
-Cada pack de bateria é um `InstancedMesh`, ou seja, uma única chamada de desenho:
+| Arquivo de `src/three` | Conteúdo |
+|---|---|
+| `materials.ts` | Acabamentos compartilhados e o material da carroceria |
+| `bodywork.ts` | Superfície da carroceria e máscaras |
+| `geometry.ts` | Utilitários: spline, tubo, chapa, volume orgânico e junção de malhas |
+| `Battery.tsx`, `Wheel.tsx`, `Studio.tsx` | Bateria e motor, rodas, estúdio |
+| `Interior.tsx` | Bancos, painel, volante e carga, visíveis só no raio-x |
+| `Vehicles.tsx`, `Fleet.tsx`, `Charger.tsx` | Os modelos e suas câmeras |
+
+Peças com o mesmo material são unidas (`merge`) para gastar uma chamada de desenho. As células de cada pack são instâncias, em duas chamadas (corpo e topo), e o pack só é desenhado no raio-x.
 
 | Veículo | Packs | Células |
 |---|---:|---:|
-| Carro | 1 | 55 |
-| Moto | 2 | 30 |
-| Van | 1 | 70 |
-| Ônibus | 3 | 144 |
-| Caminhão | 2 | 84 |
+| Carro | 1 | 384 |
+| Moto | 2 | 168 |
+| Van | 1 | 120 |
+| Ônibus | 3 | 216 |
+| Caminhão | 2 | 120 |
+
+Em telas de toque, `cellsTouch` usa menos células, e maiores, para que continuem legíveis num modelo pequeno.
 
 ### Carregamento e falhas
 
@@ -121,7 +139,7 @@ flowchart TD
   C -- Pronto --> D["Cena 3D"]
 ```
 
-`Product3D.tsx` é a única ponte entre a interface e `src/three`. Importar `src/three` direto de uma seção, fora de `import type`, coloca o Three.js no JS inicial, que passa de 149 KB para 423 KB (gzip).
+`Product3D.tsx` é a única ponte entre a interface e `src/three`. Importar `src/three` direto de uma seção, fora de `import type`, coloca o Three.js no JS inicial, que passa de 150 KB para mais de 420 KB (gzip).
 
 ## Carrinho
 
@@ -184,13 +202,13 @@ Botões, chips, opções e sliders vêm de `Button`, `IconButton`, `Chip`, `Opti
 | Vite, sem Next.js | Build simples e arquivos estáticos | Sem HTML renderizado no servidor |
 | Canvas único com `<View>` | Um só contexto WebGL | O Canvas cobre a página e exige cuidado com `z-index` |
 | Valores por frame fora do React | Nenhum re-render por scroll no 3D | Mudanças em `motion` não aparecem no React DevTools |
-| Modelos em código | Peças controláveis, nada extra para baixar | Menos detalhe, e mudar a forma exige editar código |
+| Modelos em código | Peças controláveis, nada extra para baixar | Mudar a forma exige editar curvas no código, e a geometria é gerada no aparelho |
 | Mapa simulado | Sem chave de API nem custo | Não usa ruas nem trânsito reais |
 
 ## Regras ao mudar o código
 
 1. Importe o GSAP de `src/lib/gsap.ts` e crie animações dentro de `useGSAP`, para que sejam desfeitas ao desmontar.
-2. Use `PIN_OK` ou `PIN_CONDITIONS` em toda seção fixa e confira a versão sem pin.
+2. Use `SCENE_CONDITIONS` e `sceneMode` em toda seção presa ao scroll e confira os três modos.
 3. Em movimentos contínuos do 3D, use `motion.idleTime`, não o relógio do Three.js. É o que faz o botão de pausa funcionar.
 4. Toda cena 3D precisa de `label` e de uma alternativa sem WebGL.
 5. Bordas de controles usam `edge`, não `line`, que não tem contraste suficiente.

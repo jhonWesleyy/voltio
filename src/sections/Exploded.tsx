@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { Product3D } from '../components/Product3D'
 import { RevealTitle } from '../components/RevealTitle'
 import { motion } from '../lib/motion'
-import { gsap, useGSAP, PIN_CONDITIONS } from '../lib/gsap'
+import { gsap, ScrollTrigger, sceneMode, storyTrigger, useGSAP, SCENE_CONDITIONS } from '../lib/gsap'
 
 export const PARTS = [
   { name: 'Placa de fixação', desc: 'Aço galvanizado. Parede ou pedestal, com gabarito de furação.' },
@@ -26,12 +26,38 @@ export function Exploded() {
         items.forEach((el, i) => el.toggleAttribute('data-active', i === idx))
       }
 
-      mm.add(PIN_CONDITIONS, (ctx) => {
-        // sem pin: vista já explodida, com todas as descrições à mostra
-        if (!ctx.conditions?.pin) {
+      mm.add(SCENE_CONDITIONS, (ctx) => {
+        const mode = sceneMode(ctx)
+        // sem animação: vista já explodida, com todas as descrições à mostra
+        if (mode === 'static') {
           motion.explode = 1
           return () => {
             motion.explode = 0
+          }
+        }
+        if (mode === 'sticky') {
+          root.current?.classList.add('is-sticky')
+          const story = root.current!.querySelector('.story')!
+          // as peças se separam enquanto o título passa; depois a lista percorre uma a uma
+          ScrollTrigger.create({
+            trigger: root.current,
+            start: 'top 40%',
+            endTrigger: story,
+            end: 'top 72%',
+            scrub: true,
+            onUpdate: (self) => {
+              motion.explode = self.progress
+            },
+          })
+          ScrollTrigger.create({
+            ...storyTrigger(story),
+            onUpdate: (self) => setActive(Math.min(PARTS.length - 1, Math.floor(self.progress * PARTS.length))),
+            onLeaveBack: () => setActive(-1),
+          })
+          return () => {
+            root.current?.classList.remove('is-sticky')
+            motion.explode = 0
+            setActive(-1)
           }
         }
         root.current?.classList.add('is-pinned')
@@ -64,8 +90,8 @@ export function Exploded() {
 
   return (
     <section ref={root} id="por-dentro" className="relative bg-ink" aria-labelledby="exploded-title">
-      <div data-pin className="mx-auto grid min-h-svh max-w-7xl items-center gap-2 px-5 pb-6 pt-16 md:gap-6 md:pb-10 md:pt-20 md:grid-cols-[1.2fr_1fr] md:px-8">
-        <div className="relative h-[36svh] md:h-[78svh]">
+      <div data-pin className="story-grid mx-auto grid min-h-svh max-w-7xl items-center gap-2 px-5 pb-6 pt-16 md:gap-6 md:pb-10 md:pt-20 md:grid-cols-[1.2fr_1fr] md:px-8">
+        <div className="stage relative h-[36svh] [--stage:var(--color-ink)] md:h-[78svh]">
           <Product3D mode="explode" label="Vista explodida do Voltio Home em 3D, com as seis peças separadas" className="absolute inset-0 h-full w-full" />
         </div>
         <div>
@@ -73,7 +99,7 @@ export function Exploded() {
           <RevealTitle id="exploded-title" className="font-display text-2xl font-bold leading-tight md:text-5xl">
             Seis peças. Nenhuma sobrando.
           </RevealTitle>
-          <ol className="mt-3 md:mt-8 md:space-y-1">
+          <ol className="story mt-3 md:mt-8 md:space-y-1">
             {PARTS.map((p, i) => (
               <li
                 key={p.name}

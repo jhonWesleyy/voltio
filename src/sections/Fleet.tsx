@@ -8,7 +8,10 @@ import { SettledStatus } from '../components/SettledStatus'
 import { RevealTitle } from '../components/RevealTitle'
 import { motion } from '../lib/motion'
 import { scrollToTarget } from '../lib/smoothScroll'
-import { gsap, ScrollTrigger, useGSAP, PIN_CONDITIONS } from '../lib/gsap'
+import { StageMeter } from '../components/StageMeter'
+import {
+  alignToSteps, gsap, sceneMode, ScrollTrigger, stepsToStory, storyTrigger, useGSAP, SCENE_CONDITIONS, type SceneMode,
+} from '../lib/gsap'
 
 /**
  * Valores típicos da categoria, arredondados e sem marca. Servem para mostrar
@@ -30,6 +33,8 @@ export const FLEET = {
 } as const
 type Kind = keyof typeof FLEET
 const KINDS: Kind[] = ['van', 'bus', 'truck']
+/** Em que ponto da animação começa cada texto de STEPS, mais o fim. */
+const STOPS = [0, 0.1, 1 / 3, 1 / 3 + 0.1, 2 / 3, 2 / 3 + 0.1, 1]
 const CHARGE_EFF = 0.92 // perdas da conversão AC/DC até a bateria
 
 const STEPS: { kind: Kind; title: string; body: string }[] = [
@@ -62,30 +67,98 @@ function FleetIllustration({ kind }: { kind: Kind }) {
   )
 }
 
+/** Números do veículo. Com `live`, mostra também a carga conforme o scroll. */
+function FleetPanel({ kind, live = false }: { kind: Kind; live?: boolean }) {
+  const v = FLEET[kind]
+  const daily = (v.kmDay * v.kwhPerKm) / CHARGE_EFF
+  return (
+    <div className="glass mt-2 rounded-panel-sm p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="font-semibold">{v.name}</p>
+        <p className="text-xs text-muted">bateria {v.where}</p>
+      </div>
+      {live && (
+        <div className="mt-3 flex items-center gap-3">
+          <div className="relative h-7 flex-1 rounded-md border border-line p-0.5" aria-hidden="true">
+            <div data-charge-bar className="h-full origin-left rounded-[4px] bg-volt" style={{ transform: 'scaleX(0)' }} />
+            <span className="absolute -right-1.5 top-1/2 h-3 w-1 -translate-y-1/2 rounded-r bg-line" />
+          </div>
+          <span data-charge className="w-14 text-right font-display text-xl font-bold tabular-nums">0%</span>
+        </div>
+      )}
+      <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+        <div>
+          <dt className="text-muted">Bateria</dt>
+          <dd className="font-display text-lg font-semibold">{v.battery} kWh</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Roda por dia</dt>
+          <dd className="font-display text-lg font-semibold">~{v.kmDay} km</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Repõe o dia em</dt>
+          <dd className="font-display text-lg font-semibold">{fmtHours(daily / v.depotKw)}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 hidden text-xs text-muted sm:block">
+        Com um Voltio Depot de {v.depotKw} kW. {v.extra}. Valores típicos da categoria, ilustrativos.
+      </p>
+      <a
+        href="#frotas-plano"
+        onClick={(e) => (e.preventDefault(), scrollToTarget('#frotas-plano'))}
+        className="mt-3 hidden items-center text-sm font-semibold text-volt sm:inline-flex underline-offset-4 hover:underline pointer-coarse:min-h-11"
+      >
+        Dimensionar a minha frota
+      </a>
+    </div>
+  )
+}
+
 export function Fleet() {
   const root = useRef<HTMLElement>(null)
   const st = useRef<ScrollTrigger | null>(null)
   const [step, setStep] = useState(0)
-  const [pinned, setPinned] = useState(false)
+  const [mode, setMode] = useState<SceneMode>('static')
+  const pinned = mode === 'pin'
   const kind = STEPS[step].kind
-  const v = FLEET[kind]
-  const daily = (v.kmDay * v.kwhPerKm) / CHARGE_EFF
+  // os textos mudam de altura com o modo: as posições do scroll precisam ser refeitas
+  useEffect(() => ScrollTrigger.refresh(), [mode])
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
-      const chargeEl = root.current!.querySelector<HTMLElement>('[data-charge]')!
-      const barEl = root.current!.querySelector<HTMLElement>('[data-charge-bar]')!
       const showCharge = (c: number) => {
-        chargeEl.textContent = `${Math.round(c * 100)}%`
-        barEl.style.transform = `scaleX(${c})`
+        root.current!.querySelectorAll('[data-charge]').forEach((el) => (el.textContent = `${Math.round(c * 100)}%`))
+        root.current!.querySelectorAll<HTMLElement>('[data-charge-bar]').forEach((el) => (el.style.transform = `scaleX(${c})`))
       }
       const f = motion.fleet
       const clamp = gsap.utils.clamp(0, 1)
 
-      mm.add(PIN_CONDITIONS, (ctx) => {
-        // sem pin: veículos já em raio-x e carregados, e os textos ficam em fluxo
-        if (!ctx.conditions?.pin) {
+      /** Cada veículo ocupa um terço do scroll: exterior, raio-x, carga e troca. */
+      const play = (p: number) => {
+        const seg = Math.min(p * 3, 2.9999)
+        const i = Math.floor(seg)
+        const local = seg - i
+        const travel = i < 2 ? gsap.parseEase('power2.inOut')(clamp((local - 0.86) / 0.14)) : 0
+        f.pos = i + travel
+        KINDS.forEach((k, j) => {
+          const s = f[k]
+          if (j < i) s.xray = s.charge = 1
+          else if (j > i) s.xray = s.charge = 0
+          else {
+            s.xray = clamp((local - 0.18) / 0.25)
+            s.charge = clamp((local - 0.38) / 0.45)
+          }
+        })
+        setStep(i * 2 + (local < 0.3 ? 0 : 1))
+        showCharge(f[KINDS[i]].charge)
+      }
+
+      mm.add(SCENE_CONDITIONS, (ctx) => {
+        const m = sceneMode(ctx)
+        setMode(m)
+        // sem animação: veículos já em raio-x e carregados, e os textos ficam em fluxo
+        if (m === 'static') {
           KINDS.forEach((k) => (f[k].xray = f[k].charge = 1))
           showCharge(1)
           return () => {
@@ -93,39 +166,24 @@ export function Fleet() {
             showCharge(0)
           }
         }
-        root.current?.classList.add('is-pinned')
-        setPinned(true)
-        st.current = ScrollTrigger.create({
-          trigger: root.current,
-          pin: true,
-          start: 'top top',
-          end: () => `+=${window.innerHeight * 6}`,
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            // cada veículo ocupa um terço do scroll: exterior, raio-x, carga e troca
-            const seg = Math.min(self.progress * 3, 2.9999)
-            const i = Math.floor(seg)
-            const local = seg - i
-            const travel = i < 2 ? gsap.parseEase('power2.inOut')(clamp((local - 0.86) / 0.14)) : 0
-            f.pos = i + travel
-            KINDS.forEach((k, j) => {
-              const s = f[k]
-              if (j < i) s.xray = s.charge = 1
-              else if (j > i) s.xray = s.charge = 0
-              else {
-                s.xray = clamp((local - 0.18) / 0.25)
-                s.charge = clamp((local - 0.38) / 0.45)
+        root.current?.classList.add(m === 'pin' ? 'is-pinned' : 'is-sticky')
+        st.current = ScrollTrigger.create(
+          m === 'pin'
+            ? {
+                trigger: root.current,
+                pin: true,
+                start: 'top top',
+                end: () => `+=${window.innerHeight * 6}`,
+                scrub: true,
+                invalidateOnRefresh: true,
+                onUpdate: (self) => play(self.progress),
               }
-            })
-            setStep(i * 2 + (local < 0.3 ? 0 : 1))
-            showCharge(f[KINDS[i]].charge)
-          },
-        })
+            : { ...storyTrigger(root.current!.querySelector('.story')!), onUpdate: (self) => play(alignToSteps(self.progress, STOPS)) },
+        )
         return () => {
-          root.current?.classList.remove('is-pinned')
-          setPinned(false)
+          root.current?.classList.remove('is-pinned', 'is-sticky')
           st.current = null
+          play(0)
         }
       })
     },
@@ -136,7 +194,8 @@ export function Fleet() {
     const i = KINDS.indexOf(k)
     if (st.current) {
       const s = st.current
-      scrollToTarget(s.start + (s.end - s.start) * ((i + 0.8) / 3))
+      const q = (i + 0.8) / 3
+      scrollToTarget(s.start + (s.end - s.start) * (mode === 'sticky' ? stepsToStory(q, STOPS) : q))
       return
     }
     motion.fleet.pos = i
@@ -144,25 +203,27 @@ export function Fleet() {
   }
 
   return (
-    <section ref={root} id="frotas" className="group relative overflow-hidden bg-deep" aria-labelledby="frotas-title">
-      <div className="mx-auto grid max-w-7xl gap-6 px-5 py-20 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] md:px-8 group-[.is-pinned]:h-svh group-[.is-pinned]:grid-rows-[38%_1fr] group-[.is-pinned]:py-0 group-[.is-pinned]:pt-20 md:group-[.is-pinned]:grid-rows-1">
-        <div className="relative order-1 h-[300px] group-[.is-pinned]:h-auto md:order-2 md:h-[560px]">
-          <Fleet3D label={`${v.name} em 3D, com a bateria ${v.where}`} className="absolute inset-0 h-full w-full" fallback={<FleetIllustration kind={kind} />} />
+    <section ref={root} id="frotas" className="group relative overflow-clip bg-deep" aria-labelledby="frotas-title">
+      <div className="story-grid mx-auto grid max-w-7xl gap-6 px-5 py-20 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] md:px-8 group-[.is-pinned]:h-svh group-[.is-pinned]:grid-rows-[38%_1fr] group-[.is-pinned]:py-0 group-[.is-pinned]:pt-20 md:group-[.is-pinned]:grid-rows-1">
+        <div className="stage relative order-1 h-[300px] [--stage:var(--color-deep)] group-[.is-pinned]:h-auto md:order-2 md:h-[560px]">
+          <Fleet3D label={`${FLEET[kind].name} em 3D, com a bateria ${FLEET[kind].where}`} className="absolute inset-0 h-full w-full" fallback={<FleetIllustration kind={kind} />} />
+          <StageMeter name={FLEET[kind].name} />
         </div>
 
         <div className="order-2 flex flex-col justify-center md:order-1">
           <h2 id="frotas-title" className="mb-4 text-sm text-muted">Frotas de empresas e do setor público</h2>
-          <div className="mb-4 flex gap-2" role="group" aria-label="Escolher veículo da frota">
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Escolher veículo da frota">
             {KINDS.map((k) => (
               <Chip key={k} pressed={kind === k} onClick={() => pick(k)}>{FLEET[k].short}</Chip>
             ))}
+            <span className="hidden self-center text-xs text-muted pointer-coarse:block">Arraste o modelo para girar</span>
           </div>
 
-          <div className="relative space-y-6 pb-4 group-[.is-pinned]:min-h-[150px] group-[.is-pinned]:space-y-0 group-[.is-pinned]:pb-0 md:group-[.is-pinned]:min-h-[200px]">
+          <div className="story relative space-y-6 pb-4 group-[.is-pinned]:min-h-[150px] group-[.is-pinned]:space-y-0 group-[.is-pinned]:pb-0 md:group-[.is-pinned]:min-h-[200px]">
             {STEPS.map((s, i) => (
               <article
                 key={s.title}
-                hidden={!pinned && s.kind !== kind}
+                hidden={mode === 'static' && s.kind !== kind}
                 className={
                   pinned
                     ? `absolute inset-x-0 top-0 transition-all duration-500 ${
@@ -173,47 +234,13 @@ export function Fleet() {
               >
                 <h3 className="font-display text-2xl font-bold leading-tight md:text-4xl">{s.title}</h3>
                 <p className="mt-3 max-w-md text-sm text-muted md:text-base">{s.body}</p>
+                {/* com o 3D fixo, os números de cada veículo vêm logo após o seu raio-x */}
+                {mode === 'sticky' && i % 2 === 1 && <div className="mt-5"><FleetPanel kind={s.kind} /></div>}
               </article>
             ))}
           </div>
 
-          <div className="glass mt-2 rounded-panel-sm p-4 md:p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="font-semibold">{v.name}</p>
-              <p className="text-xs text-muted">bateria {v.where}</p>
-            </div>
-            <div className="mt-3 flex items-center gap-3">
-              <div className="relative h-7 flex-1 rounded-md border border-line p-0.5" aria-hidden="true">
-                <div data-charge-bar className="h-full origin-left rounded-[4px] bg-volt" style={{ transform: 'scaleX(0)' }} />
-                <span className="absolute -right-1.5 top-1/2 h-3 w-1 -translate-y-1/2 rounded-r bg-line" />
-              </div>
-              <span data-charge className="w-14 text-right font-display text-xl font-bold tabular-nums">0%</span>
-            </div>
-            <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
-              <div>
-                <dt className="text-muted">Bateria</dt>
-                <dd className="font-display text-lg font-semibold">{v.battery} kWh</dd>
-              </div>
-              <div>
-                <dt className="text-muted">Roda por dia</dt>
-                <dd className="font-display text-lg font-semibold">~{v.kmDay} km</dd>
-              </div>
-              <div>
-                <dt className="text-muted">Repõe o dia em</dt>
-                <dd className="font-display text-lg font-semibold">{fmtHours(daily / v.depotKw)}</dd>
-              </div>
-            </dl>
-            <p className="mt-3 hidden text-xs text-muted sm:block">
-              Com um Voltio Depot de {v.depotKw} kW. {v.extra}. Valores típicos da categoria, ilustrativos.
-            </p>
-            <a
-              href="#frotas-plano"
-              onClick={(e) => (e.preventDefault(), scrollToTarget('#frotas-plano'))}
-              className="mt-3 hidden items-center text-sm font-semibold text-volt sm:inline-flex underline-offset-4 hover:underline pointer-coarse:min-h-11"
-            >
-              Dimensionar a minha frota
-            </a>
-          </div>
+          {mode !== 'sticky' && <FleetPanel kind={kind} live />}
         </div>
       </div>
     </section>

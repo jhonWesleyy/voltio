@@ -34,12 +34,12 @@ function FocusRig() {
     look.current.lerp(tmp.current.set(...f.look), k)
     c.lookAt(look.current)
   })
-  return <PerspectiveCamera ref={cam} makeDefault position={FOCUS.geral.pos} fov={35} />
+  return <PerspectiveCamera ref={cam} makeDefault position={FOCUS.geral.pos} fov={35} near={0.5} far={40} />
 }
 
 /**
  * Luz de estúdio: softboxes retangulares refletidas no acabamento (Lightformer),
- * uma luz-chave quente, um recorte frio por trás e o verde da marca só de um lado.
+ * uma luz-chave quente, um recorte frio por trás e o verde da marca só no reflexo.
  */
 function Lights() {
   return (
@@ -47,15 +47,16 @@ function Lights() {
       <ambientLight intensity={0.12} />
       <directionalLight position={[3, 5, 5]} intensity={1.4} color="#fff6ec" />
       <directionalLight position={[-4, 2, -4]} intensity={1.2} color="#cfe6ff" />
-      <pointLight position={[-2.6, -1.2, 1.8]} intensity={5} color="#3df5a0" distance={6} />
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={['#050908']} />
+      <Environment resolution={512} frames={1}>
+        <color attach="background" args={['#0d1311']} />
         {/* softbox principal acima, gera o reflexo longo no topo da carcaça */}
         <Lightformer form="rect" intensity={4} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[10, 2.5, 1]} />
         {/* tiras laterais: desenham as bordas arredondadas com uma linha de luz */}
         <Lightformer form="rect" intensity={2.2} position={[-5, 0.5, 1]} rotation-y={Math.PI / 2} scale={[0.6, 8, 1]} />
         <Lightformer form="rect" intensity={1.6} position={[5, 0.5, 1]} rotation-y={-Math.PI / 2} scale={[0.6, 8, 1]} />
         <Lightformer form="rect" intensity={0.8} position={[0, 0, 6]} scale={[8, 4, 1]} />
+        {/* faixa inclinada: o reflexo que atravessa o vidro do painel */}
+        <Lightformer form="rect" intensity={0.9} position={[-6.1, 1.5, 4.4]} target={[0, 0, 0]} scale={[0.5, 9, 1]} />
         <Lightformer form="ring" intensity={2} color="#3df5a0" position={[-4, -2, -3]} scale={3} />
       </Environment>
     </>
@@ -69,7 +70,7 @@ export function ChargerView({ mode, className }: { mode: ChargerMode; className?
       {mode === 'config' ? (
         <FocusRig />
       ) : (
-        <PerspectiveCamera makeDefault position={CAMERAS[mode]} fov={35} onUpdate={(c) => c.lookAt(0, -0.25, 0)} />
+        <PerspectiveCamera makeDefault position={CAMERAS[mode]} fov={35} near={0.5} far={40} onUpdate={(c) => c.lookAt(0, -0.25, 0)} />
       )}
       <Lights />
       <Charger mode={mode} />
