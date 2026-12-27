@@ -2,11 +2,14 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
+import { isCoarsePointer } from '../lib/device'
+import { drag, stepSpin } from '../lib/drag'
 import { motion } from '../lib/motion'
 import { BatteryPack, DriveUnit } from './Battery'
 import { type BodySpec, buildBody, buildMasks } from './bodywork'
 import { box, merge, type P2, type P3, plate, pod, rod, soften, spline, tube } from './geometry'
-import { ALLOY, ALLOY_DARK, HV, LED_RED, LED_WHITE, LINER, TRIM, useShellMaterials, type XrayState } from './materials'
+import { ALLOY, ALLOY_DARK, HV, LED_AMBER, LED_RED, LED_WHITE, LINER, TRIM, useShellMaterials, type XrayState } from './materials'
+import { dashboard, Interior, seat, steering } from './Interior'
 import { type Footprint, Studio, StudioFloor } from './Studio'
 import { Wheel } from './Wheel'
 
@@ -113,11 +116,11 @@ function carMasks(geo: THREE.BufferGeometry) {
       // assinatura de luz fina, faróis e tomada de ar inferior
       b.light((c) => c.rect(-1, 0.56, 2, 0.02))
       b.trim((c) => {
-        for (const s of [-1, 1]) { c.moveTo(s * 0.72, 0.51); c.lineTo(s * 0.4, 0.495); c.lineTo(s * 0.44, 0.435); c.lineTo(s * 0.68, 0.43); c.closePath() }
+        for (const s of [-1, 1]) { c.moveTo(s * 0.64, 0.51); c.lineTo(s * 0.34, 0.495); c.lineTo(s * 0.38, 0.435); c.lineTo(s * 0.6, 0.43); c.closePath() }
         c.moveTo(-0.6, 0.36); c.lineTo(0.6, 0.36); c.lineTo(0.7, 0.27); c.lineTo(-0.7, 0.27); c.closePath()
         c.rect(-1, 0, 2, 0.25)
       })
-      b.light((c) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) c.roundRect(s * (0.48 + i * 0.075) - 0.025, 0.455, 0.05, 0.03, 0.008) })
+      b.light((c) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) c.roundRect(s * (0.41 + i * 0.075) - 0.025, 0.455, 0.05, 0.03, 0.008) })
     },
     back: (b) => {
       b.trim((c) => { c.rect(-1, 0.785, 2, 0.056); c.rect(-1, 0, 2, 0.36); c.rect(-0.27, 0.5, 0.54, 0.14) })
@@ -153,7 +156,15 @@ export function Car() {
           ))}
         </group>
       ))}
-      <BatteryPack size={[2.12, 1.36, 0.13]} modules={[4, 2]} cells={[6, 8]} state={state} position={[0, 0.2, 0]} />
+      <BatteryPack size={[2.12, 1.36, 0.13]} modules={[4, 2]} cells={[6, 8]} cellsTouch={[4, 5]} state={state} position={[0, 0.2, 0]} />
+      <Interior
+        state={state}
+        build={() => [
+          ...seat(0.12, 0.42, 0.38), ...seat(0.12, 0.42, -0.38),
+          ...seat(-0.82, 0.44, 0, 1.22, 0.95),
+          ...dashboard(0.86, 0.82, 1.35), ...steering(0.62, 0.84, 0.38, 0.17, 0.4),
+        ]}
+      />
       <DriveUnit position={[-AXLE, 0.36, 0]} r={0.16} length={0.46} />
       <mesh geometry={cable} material={HV} />
     </group>
@@ -244,10 +255,19 @@ export function Moto() {
     })
     const shock = merge([tube(spring, 0.0085, 200), rod([0, -0.05, 0], [0, 0.3, 0], 0.014)]).rotateZ(-0.75).translate(-0.62, 0.66, 0)
     const lamp = pod(0.6, 0.77, (t) => ({ y: 1.24, w: 0.055 + t * 0.055, h: 0.05 + t * 0.05, n: 2.6 }), 24, 32)
+    // suporte de placa e piscas
+    const plateHolder = merge([
+      box([0.012, 0.13, 0.17], [-1.13, 0.93, 0], [0, 0, -0.3]),
+      rod([-0.94, 1.12, 0], [-1.12, 1.0, 0], 0.014),
+      rod([-1.05, 1.06, -0.13], [-1.05, 1.06, 0.13], 0.008), rod([0.64, 1.16, -0.2], [0.64, 1.16, 0.2], 0.009),
+    ])
+    const signals = merge([[-1.05, 1.06, 0.14], [0.64, 1.16, 0.21]].flatMap(([x, y, z]) =>
+      [1, -1].map((s) => new THREE.SphereGeometry(0.022, 14, 10).scale(1.5, 0.8, 1).translate(x, y, z * s)),
+    ))
     const cable = tube([[-0.24, 0.62, 0.05], [-0.45, 0.72, 0.09], [-0.65, 0.6, 0.12], [-0.92, 0.46, 0.115]], 0.012, 40)
     const hub: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.17, 0.17, 0.17, 40)]
     for (let i = 0; i < 7; i++) hub.push(new THREE.CylinderGeometry(0.19, 0.19, 0.008, 40).translate(0, (i / 6 - 0.5) * 0.15, 0))
-    return { tank, tail, saddle, frame, swing, stanchion, sleeve, grips, fenders: merge([front, rear]), shell: merge(shell), shock, lamp, cable, hub: merge(hub).rotateX(Math.PI / 2) }
+    return { tank, tail, saddle, frame, swing, stanchion, sleeve, grips, fenders: merge([front, rear]), shell: merge(shell), plateHolder, signals, shock, lamp, cable, hub: merge(hub).rotateX(Math.PI / 2) }
   }, [])
   return (
     <group scale={1.62}>
@@ -263,6 +283,8 @@ export function Moto() {
       <mesh geometry={g.fenders} material={TRIM} />
       <mesh geometry={g.shock} material={ALLOY} />
       <mesh geometry={g.lamp} material={TRIM} />
+      <mesh geometry={g.plateHolder} material={TRIM} />
+      <mesh geometry={g.signals} material={LED_AMBER} />
       <mesh geometry={g.cable} material={HV} />
       <Wheel r={MOTO_WHEEL} w={0.14} position={[0.95, MOTO_WHEEL, 0]} style="moto" />
       <Wheel r={MOTO_WHEEL} w={0.185} position={[-0.95, MOTO_WHEEL, 0]} style="moto" />
@@ -279,7 +301,7 @@ export function Moto() {
       </mesh>
       {[1, -1].map((s) => (
         <BatteryPack
-          key={s} size={[0.62, 0.36, 0.12]} modules={[2, 1]} cells={[6, 7]} state={state} bms={false}
+          key={s} size={[0.62, 0.36, 0.12]} modules={[2, 1]} cells={[6, 7]} cellsTouch={[4, 5]} state={state} bms={false}
           position={[0.07, 0.68, s * 0.01]} rotation={[(s * Math.PI) / 2, 0, 0]}
         />
       ))}
@@ -314,7 +336,7 @@ function VehicleRig() {
     look.lerp(focus, k)
     c.lookAt(look)
   })
-  return <PerspectiveCamera ref={cam} makeDefault position={[5.05, 1.95, 7.5]} fov={34} near={1} far={60} />
+  return <PerspectiveCamera ref={cam} makeDefault position={[5.05, 1.95, 7.5]} fov={34} zoom={isCoarsePointer() ? 1.2 : 1} near={1} far={60} />
 }
 
 const CAR_FOOTPRINT: Footprint = {
@@ -326,18 +348,24 @@ const MOTO_FOOTPRINT: Footprint = { body: [3.1, 0.5], tires: [[1.54, 0, 0.42, 0.
 function Lineup() {
   const car = useRef<THREE.Group>(null)
   const moto = useRef<THREE.Group>(null)
+  /** ângulo de cada veículo na cena, sem o giro do arraste */
+  const base = useRef({ car: 0, moto: 0 })
   useFrame((_, dt) => {
     const m = motion.vehicles.mix
     const t = motion.idleTime
+    const yaw = stepSpin(drag.vehicles, dt)
+    const b = base.current
     if (car.current) {
       car.current.position.x = -m * 9
       car.current.visible = m < 0.99
-      car.current.rotation.y = damp(car.current.rotation.y, -0.25 + Math.sin(t * 0.3) * 0.08, 3, dt)
+      b.car = damp(b.car, -0.25 + Math.sin(t * 0.3) * 0.08, 3, dt)
+      car.current.rotation.y = b.car + yaw
     }
     if (moto.current) {
       moto.current.position.x = (1 - m) * 9
       moto.current.visible = m > 0.01
-      moto.current.rotation.y = damp(moto.current.rotation.y, -0.15 + Math.sin(t * 0.3) * 0.06, 3, dt)
+      b.moto = damp(b.moto, -0.15 + Math.sin(t * 0.3) * 0.06, 3, dt)
+      moto.current.rotation.y = b.moto + yaw
     }
   })
   return (

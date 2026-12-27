@@ -17,6 +17,7 @@ export const LINER = std({ color: '#060807', roughness: 0.95, side: THREE.Double
 export const COPPER = std({ color: '#d98a55', metalness: 1, roughness: 0.28 })
 /** Laranja: a cor padrão dos cabos de alta tensão nos veículos elétricos. */
 export const HV = std({ color: '#ff7a2e', emissive: '#ff6a1a', emissiveIntensity: 0.55, roughness: 0.45 })
+export const LED_AMBER = new THREE.MeshBasicMaterial({ color: '#ffab3d', toneMapped: false })
 export const LED_WHITE = new THREE.MeshBasicMaterial({ color: '#f4fffb', toneMapped: false })
 export const LED_RED = new THREE.MeshBasicMaterial({ color: '#ff2e44', toneMapped: false })
 export const LED_VOLT = new THREE.MeshBasicMaterial({ color: VOLT, toneMapped: false })
@@ -121,3 +122,8 @@ export function useShellMaterials(state: XrayState, options: () => ShellOptions[
   })
   return mats
 }
+
+/** Interior dos veículos: só o contorno, para não esconder a bateria. */
+export const CABIN = createShellMaterial({ color: '#43524c', roughness: 0.7, metalness: 0, clearcoat: 0 })
+CABIN.userData.xray.value = 1
+CABIN.depthWrite = false

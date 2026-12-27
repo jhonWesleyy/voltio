@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
+import { drag, stepSpin } from '../lib/drag'
+import { isCoarsePointer } from '../lib/device'
 import { motion } from '../lib/motion'
 import { box, merge, plate, rod, roundedRect, soften, tube, type P2, type P3 } from './geometry'
 import { ALLOY, ALLOY_DARK, COPPER, HV, TRIM, VOLT } from './materials'
@@ -27,6 +29,9 @@ const damp = THREE.MathUtils.damp
 
 export function Charger({ mode }: { mode: ChargerMode }) {
   const root = useRef<THREE.Group>(null)
+  /** ângulo da cena, sem o giro do arraste */
+  const base = useRef(0)
+  const touch = useMemo(isCoarsePointer, [])
   const parts = useRef<(THREE.Group | null)[]>([])
   const shell = useRef<THREE.MeshPhysicalMaterial>(null)
   const ring = useRef<THREE.MeshBasicMaterial>(null)
@@ -71,7 +76,8 @@ export function Charger({ mode }: { mode: ChargerMode }) {
     let ry = 0
     let explode = 0
     if (mode === 'hero') {
-      ry = -0.45 + motion.mouse.x * 0.5
+      // sem cursor, o carregador balança devagar para mostrar o reflexo no vidro
+      ry = -0.45 + (touch ? Math.sin(t * 0.5) * 0.3 : motion.mouse.x * 0.5)
       rx = motion.mouse.y * 0.25
       g.position.y = Math.sin(t * 1.1) * 0.08
     } else if (mode === 'spin') {
@@ -85,7 +91,8 @@ export function Charger({ mode }: { mode: ChargerMode }) {
     } else {
       ry = -0.35 + Math.sin(t * 0.4) * 0.08
     }
-    g.rotation.y = mode === 'spin' ? ry : damp(g.rotation.y, ry, 4, dt)
+    base.current = mode === 'spin' ? ry : damp(base.current, ry, 4, dt)
+    g.rotation.y = base.current + stepSpin(drag[mode], dt)
     g.rotation.x = damp(g.rotation.x, rx, 4, dt)
 
     glow.current.forEach((m, i) => {

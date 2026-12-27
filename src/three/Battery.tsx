@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { isCoarsePointer } from '../lib/device'
 import { motion } from '../lib/motion'
 import { ALLOY, ALLOY_DARK, COPPER, HV, TRIM, VOLT, type XrayState } from './materials'
 import { box, merge, type P3, roundedRect } from './geometry'
@@ -53,6 +54,8 @@ type PackProps = {
   modules: [number, number]
   /** células por módulo em x e z */
   cells: [number, number]
+  /** versão para tela pequena: menos células e maiores, para não virarem ruído */
+  cellsTouch?: [number, number]
   kind?: CellKind
   state: XrayState
   position?: P3
@@ -66,7 +69,8 @@ type PackProps = {
  * barramentos de cobre e eletrônica. As células acendem em sequência com a carga.
  * O topo aponta para +y; use `rotation` para deitar o pack.
  */
-export function BatteryPack({ size: [L, W, H], modules: [mx, mz], cells: [cx, cz], kind = 'round', state, position, rotation, bms = true }: PackProps) {
+export function BatteryPack({ size: [L, W, H], modules: [mx, mz], cells, cellsTouch, kind = 'round', state, position, rotation, bms = true }: PackProps) {
+  const [cx, cz] = (isCoarsePointer() && cellsTouch) || cells
   const cans = useRef<THREE.InstancedMesh>(null)
   const caps = useRef<THREE.InstancedMesh>(null)
   const root = useRef<THREE.Group>(null)

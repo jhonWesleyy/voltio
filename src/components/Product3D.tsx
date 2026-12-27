@@ -1,6 +1,7 @@
-import { Component, lazy, Suspense, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useRef, type PointerEvent, type ReactNode } from 'react'
 import type { ChargerMode } from '../three/Charger'
 import { hasWebGL } from '../lib/device'
+import { drag, type DragKey } from '../lib/drag'
 import { ChargerIllustration } from './ChargerIllustration'
 
 // O 3D (three + R3F + drei) fica num chunk separado, carregado sob demanda.
@@ -21,10 +22,47 @@ class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, {
   }
 }
 
+/** Gestos de giro: arrastar na horizontal roda o modelo, com inércia ao soltar. */
+function useDrag(key: DragKey) {
+  const last = useRef({ x: 0, t: 0 })
+  const release = () => {
+    const s = drag[key]
+    if (!s.held) return
+    s.held = false
+    s.rest = 0
+    // parou antes de soltar: sem inércia
+    if (performance.now() - last.current.t > 90) s.velocity = 0
+  }
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      last.current = { x: e.clientX, t: performance.now() }
+      Object.assign(drag[key], { held: true, velocity: 0 })
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const s = drag[key]
+      if (!s.held) return
+      const now = performance.now()
+      // a largura da cena equivale a meia volta e um pouco
+      const turn = ((e.clientX - last.current.x) / e.currentTarget.clientWidth) * Math.PI * 1.3
+      const dt = Math.max(0.008, (now - last.current.t) / 1000)
+      s.yaw += turn
+      s.velocity = Math.max(-9, Math.min(9, s.velocity * 0.6 + (turn / dt) * 0.4))
+      last.current = { x: e.clientX, t: now }
+    },
+    onPointerUp: release,
+    // na vertical o navegador assume o gesto para rolar a página
+    onPointerCancel: release,
+    onLostPointerCapture: release,
+  }
+}
+
 /** Moldura de uma cena 3D: o canvas é invisível para leitores de tela, então a descrição fica aqui. */
-function Stage3D({ label, className, fallback, children }: { label: string; className: string; fallback: ReactNode; children: ReactNode }) {
+function Stage3D({ label, className, fallback, dragKey, children }: { label: string; className: string; fallback: ReactNode; dragKey: DragKey; children: ReactNode }) {
+  const gestures = useDrag(dragKey)
   return (
-    <div role="img" aria-label={label} className={className}>
+    <div role="img" aria-label={label} className={webglAvailable ? `draggable ${className}` : className} {...(webglAvailable ? gestures : undefined)}>
       {webglAvailable ? (
         <Boundary fallback={fallback}>
           <Suspense fallback={fallback}>{children}</Suspense>
@@ -45,7 +83,7 @@ export function Product3D({ mode, label, className = '' }: StageProps & { mode: 
     </div>
   )
   return (
-    <Stage3D label={label} className={className} fallback={fallback}>
+    <Stage3D dragKey={mode} label={label} className={className} fallback={fallback}>
       <LazyView mode={mode} className="h-full w-full" />
     </Stage3D>
   )
@@ -53,7 +91,7 @@ export function Product3D({ mode, label, className = '' }: StageProps & { mode: 
 
 export function Vehicles3D({ label, className = '', fallback }: StageProps & { fallback: ReactNode }) {
   return (
-    <Stage3D label={label} className={className} fallback={fallback}>
+    <Stage3D dragKey="vehicles" label={label} className={className} fallback={fallback}>
       <LazyVehicles className="h-full w-full" />
     </Stage3D>
   )
@@ -61,7 +99,7 @@ export function Vehicles3D({ label, className = '', fallback }: StageProps & { f
 
 export function Fleet3D({ label, className = '', fallback }: StageProps & { fallback: ReactNode }) {
   return (
-    <Stage3D label={label} className={className} fallback={fallback}>
+    <Stage3D dragKey="fleet" label={label} className={className} fallback={fallback}>
       <LazyFleet className="h-full w-full" />
     </Stage3D>
   )

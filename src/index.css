@@ -72,6 +72,52 @@ section[tabindex="-1"]:focus { outline: none; }
 }
 .is-pinned [data-active] .part-desc { max-height: 5rem; opacity: 1; }
 
+/* Modo sticky (celular e telas baixas): o 3D fica preso no topo e os textos rolam por baixo.
+   A altura é em svh, para não mudar quando a barra do navegador some. */
+.stage-meter { display: none; }
+.is-sticky .stage {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 50svh;
+  margin-inline: -1.25rem;
+  background: var(--stage);
+}
+.is-sticky .stage::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2.5rem;
+  pointer-events: none;
+  background: linear-gradient(var(--stage), transparent);
+}
+/* o modelo começa abaixo da navegação */
+.is-sticky .stage > [role="img"] { top: 4.25rem; bottom: 0; height: auto; }
+.is-sticky .stage-meter { display: flex; }
+.is-sticky .story { padding-top: 1.5rem; }
+.is-sticky div.story > * { min-height: 48svh; }
+/* lista de peças: cartões compactos, com respiro entre eles para a cena acompanhar */
+.is-sticky ol.story > li { min-height: 0; margin-bottom: 15svh; }
+@media (max-width: 767.98px) {
+  /* em bloco: numa linha de grid o sticky não passaria da própria linha */
+  .is-sticky .story-grid { display: block; }
+}
+@media (min-width: 768px) {
+  .is-sticky .stage {
+    top: 5rem;
+    align-self: start;
+    height: min(560px, calc(100svh - 6rem));
+    margin-inline: 0;
+  }
+  .is-sticky .stage::after { display: none; }
+  .is-sticky .stage > [role="img"] { top: 0; }
+  .is-sticky div.story > * { min-height: 72svh; }
+}
+
+/* O dedo na horizontal gira o modelo; na vertical, rola a página */
+.draggable { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.draggable:active { cursor: grabbing; }
+
 /* Contorno do título do hero antes de "carregar" */
 .charge-outline {
   color: transparent;
@@ -113,6 +159,11 @@ body::after {
 /* Faixa de luz que corre a borda de cima das seções escuras */
 .horizon {
   background: radial-gradient(60% 100% at 50% 0%, rgb(61 245 160 / 0.10), transparent 70%);
+}
+
+/* No toque, o grão com mistura obriga o celular a recompor a tela toda a cada quadro do 3D */
+@media (pointer: coarse) {
+  body::after { display: none; }
 }
 
 input[type="range"] { accent-color: var(--color-volt); }

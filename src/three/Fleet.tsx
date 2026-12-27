@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, RoundedBox, View } from '@react-three/drei'
 import * as THREE from 'three'
+import { isCoarsePointer } from '../lib/device'
+import { drag, stepSpin } from '../lib/drag'
 import { motion } from '../lib/motion'
 import { BatteryPack, DriveUnit } from './Battery'
 import { type BodySpec, buildBody, buildMasks } from './bodywork'
 import { box, merge, type P2, type P3, plate, pod, rod, soften, spline, tube } from './geometry'
-import { ALLOY, ALLOY_DARK, HV, LED_RED, TRIM, useShellMaterials, type XrayState } from './materials'
+import { dashboard, Interior, rail, seat, steering } from './Interior'
+import { ALLOY, ALLOY_DARK, HV, LED_AMBER, LED_RED, TRIM, useShellMaterials, type XrayState } from './materials'
 import { type Footprint, Studio, StudioFloor } from './Studio'
 import { WheelWell } from './Vehicles'
 import { Wheel } from './Wheel'
@@ -167,7 +170,17 @@ function Van() {
           <Wheel r={0.38} w={0.25} position={[x, 0.38, s * 0.86]} />
         </group>
       )))}
-      <BatteryPack size={[2.7, 1.5, 0.18]} modules={[5, 2]} cells={[4, 3]} kind="prismatic" state={state} position={[-0.1, 0.32, 0]} />
+      <BatteryPack size={[2.7, 1.5, 0.18]} modules={[5, 2]} cells={[4, 3]} cellsTouch={[2, 2]} kind="prismatic" state={state} position={[-0.1, 0.32, 0]} />
+      <Interior
+        state={state}
+        build={() => [
+          ...seat(1.05, 0.72, 0.45, 0.5, 1.05), ...seat(1.05, 0.72, -0.45, 0.5, 1.05),
+          ...dashboard(1.88, 1.16, 1.5), ...steering(1.6, 1.2, 0.45, 0.2, 0.55),
+          // encomendas no baú
+          ...([[-2.1, 0.5, 0.55, 0.6], [-2.1, 1.02, 0.5, 0.42], [-1.45, 0.5, 0.6, 0.45], [-2.05, 0.5, -0.5, 0.75], [-1.3, 0.5, -0.55, 0.55], [-1.32, 1.06, -0.55, 0.4]] as const)
+            .map(([x, y, z, s]) => box([s, s * 0.9, s], [x, y + s * 0.45, z])),
+        ]}
+      />
       <DriveUnit position={[1.9, 0.4, 0]} r={0.18} length={0.5} />
       <mesh geometry={cable} material={HV} />
     </group>
@@ -277,8 +290,18 @@ function Bus() {
         </group>
       )))}
       {[-3.3, -0.45, 2.4].map((x) => (
-        <BatteryPack key={x} size={[2.6, 1.8, 0.26]} modules={[3, 2]} cells={[4, 3]} kind="prismatic" state={state} position={[x, 3.09, 0]} />
+        <BatteryPack key={x} size={[2.6, 1.8, 0.26]} modules={[3, 2]} cells={[4, 3]} cellsTouch={[2, 2]} kind="prismatic" state={state} position={[x, 3.09, 0]} />
       ))}
+      <Interior
+        state={state}
+        build={() => [
+          ...[-4.6, -3.75, -1.7, -0.9, 1.7, 2.5].flatMap((x) => [0.86, 0.42, -0.42, -0.86].flatMap((z) => (x > 0 && z > 0 && x < 1.6 ? [] : seat(x, 0.78, z, 0.42, 0.95)))),
+          ...seat(4.55, 0.95, -0.6, 0.5, 1.1), ...dashboard(5.45, 1.2, 1.9), ...steering(5.12, 1.28, -0.6, 0.24, 0.9),
+          // corrimãos
+          ...[0.25, -0.25].map((z) => rail([[-4.8, 2.35, z], [0, 2.35, z], [4.2, 2.35, z]])),
+          ...[-3.2, -0.2, 1.3, 3.2].flatMap((x) => [0.25, -0.25].map((z) => rod([x, 0.5, z], [x, 2.35, z], 0.018, 0.018, 8))),
+        ]}
+      />
       <DriveUnit position={[-2.75, 0.52, 0]} r={0.26} length={0.8} />
     </group>
   )
@@ -369,9 +392,9 @@ function Truck() {
     const side = plate(soften([[-1.5, 0.42], [3.0, 0.42], [3.0, 1.16], [-1.5, 1.16]], 0.08), 0.02, 0.015)
     const skirts = merge([1.23, -1.23].map((z) => side.clone().translate(0, 0, z)))
     const cable = merge([0.12, -0.12].map((z) => tube([[-1.3, 0.8, z * 4], [-1.9, 0.82, z * 2], [-2.5, 0.8, z], [-3.1, 0.75, z]], 0.035, 32)))
-    // defletor entre a cabine e o baú
     const lights = merge([1, -1].flatMap((s) => [box([0.03, 0.12, 0.42], [-5.27, 0.72, s * 0.95])]))
-    const markers = merge([-1, -0.5, 0, 0.5, 1].map((z) => box([0.03, 0.03, 0.12], [CAB_X + 0.92, 3.6, z * 0.75])))
+    // luzes de posição âmbar ao longo do baú
+    const markers = merge([1, -1].flatMap((s) => [-4.9, -3.3, -1.7, -0.1, 1.5].map((x) => box([0.09, 0.03, 0.015], [x, 1.25, s * 1.3]))))
     return { rails: merge(rails), chassis: merge(chassis), skirts, cable, lights, markers, mirrors: mirrors(CAB_X + 0.98, 2.95, 1.24, 0.32, 0.12) }
   }, [])
   const { x0, x1, y0, y1, w } = TRAILER
@@ -385,6 +408,7 @@ function Truck() {
       <mesh geometry={g.mirrors} material={TRIM} />
       <mesh geometry={g.cable} material={HV} />
       <mesh geometry={g.lights} material={LED_RED} />
+      <mesh geometry={g.markers} material={LED_AMBER} />
       <Lettering text="voltio" color="#17201c" height={1.5} position={[-1.2, 2.68, w / 2 + 0.01]} state={state} />
       <Lettering text="voltio" color="#17201c" height={1.5} position={[-1.2, 2.68, -w / 2 - 0.01]} rotation={[0, Math.PI, 0]} state={state} />
       {[CAB_X + 0.05, -2.75, -4.0].flatMap((x) => [1, -1].map((s) => (
@@ -394,11 +418,18 @@ function Truck() {
         <group key={s}>
           <WheelWell x={CAB_X + 0.05} y={0.52} r={0.636} z={s * 1.2} depth={0.5} state={state} />
           <BatteryPack
-            size={[4.3, 0.68, 0.42]} modules={[5, 1]} cells={[4, 3]} kind="prismatic" bms={false} state={state}
+            size={[4.3, 0.68, 0.42]} modules={[5, 1]} cells={[4, 3]} cellsTouch={[3, 2]} kind="prismatic" bms={false} state={state}
             position={[0.75, 0.79, s * 0.76]} rotation={[(s * Math.PI) / 2, 0, 0]}
           />
         </group>
       ))}
+      <Interior
+        state={state}
+        build={() => [
+          ...seat(4.25, 1.62, 0.55, 0.52, 1.1), ...seat(4.25, 1.62, -0.55, 0.52, 1.1),
+          ...dashboard(5.12, 2.05, 1.9), ...steering(4.82, 2.1, 0.55, 0.24, 0.8),
+        ]}
+      />
       <DriveUnit position={[-2.75, 0.55, 0]} r={0.28} length={0.8} />
       <DriveUnit position={[-4.0, 0.55, 0]} r={0.28} length={0.8} />
     </group>
@@ -443,7 +474,21 @@ function FleetRig() {
     look.lerp(focus, k)
     c.lookAt(look)
   })
-  return <PerspectiveCamera ref={cam} makeDefault position={SHOTS.van.far} fov={34} near={1} far={120} />
+  return <PerspectiveCamera ref={cam} makeDefault position={SHOTS.van.far} fov={34} zoom={isCoarsePointer() ? 1.08 : 1} near={1} far={120} />
+}
+
+function Lineup() {
+  const groups = useRef<(THREE.Group | null)[]>([])
+  useFrame((_, dt) => {
+    const yaw = stepSpin(drag.fleet, dt)
+    groups.current.forEach((g) => g && (g.rotation.y = -0.2 + yaw))
+  })
+  return [Van, Bus, Truck].map((V, i) => (
+    <group key={i} ref={(g) => void (groups.current[i] = g)} position={[i * SPACING, 0, 0]}>
+      <V />
+      <StudioFloor {...FOOTPRINTS[FLEET_KINDS[i]]} state={motion.fleet[FLEET_KINDS[i]]} />
+    </group>
+  ))
 }
 
 export function FleetView({ className }: { className?: string }) {
@@ -451,12 +496,7 @@ export function FleetView({ className }: { className?: string }) {
     <View className={className}>
       <FleetRig />
       <Studio s={1.8} />
-      {[Van, Bus, Truck].map((V, i) => (
-        <group key={i} position={[i * SPACING, 0, 0]} rotation={[0, -0.2, 0]}>
-          <V />
-          <StudioFloor {...FOOTPRINTS[FLEET_KINDS[i]]} state={motion.fleet[FLEET_KINDS[i]]} />
-        </group>
-      ))}
+      <Lineup />
     </View>
   )
 }

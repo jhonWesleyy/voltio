@@ -34,7 +34,7 @@ function FocusRig() {
     look.current.lerp(tmp.current.set(...f.look), k)
     c.lookAt(look.current)
   })
-  return <PerspectiveCamera ref={cam} makeDefault position={FOCUS.geral.pos} fov={35} />
+  return <PerspectiveCamera ref={cam} makeDefault position={FOCUS.geral.pos} fov={35} near={0.5} far={40} />
 }
 
 /**
@@ -70,7 +70,7 @@ export function ChargerView({ mode, className }: { mode: ChargerMode; className?
       {mode === 'config' ? (
         <FocusRig />
       ) : (
-        <PerspectiveCamera makeDefault position={CAMERAS[mode]} fov={35} onUpdate={(c) => c.lookAt(0, -0.25, 0)} />
+        <PerspectiveCamera makeDefault position={CAMERAS[mode]} fov={35} near={0.5} far={40} onUpdate={(c) => c.lookAt(0, -0.25, 0)} />
       )}
       <Lights />
       <Charger mode={mode} />

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Product3D } from '../components/Product3D'
 import { motion } from '../lib/motion'
-import { gsap, useGSAP, PIN_OK } from '../lib/gsap'
+import { gsap, ScrollTrigger, sceneMode, storyTrigger, useGSAP, SCENE_CONDITIONS } from '../lib/gsap'
 
 const STEPS = [
   {
@@ -42,7 +42,22 @@ export function Efficiency() {
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
-      mm.add(PIN_OK, () => {
+      mm.add(SCENE_CONDITIONS, (ctx) => {
+        const mode = sceneMode(ctx)
+        if (mode === 'static') return
+        if (mode === 'sticky') {
+          root.current?.classList.add('is-sticky')
+          ScrollTrigger.create({
+            ...storyTrigger(root.current!.querySelector('.story')!),
+            onUpdate: (self) => {
+              motion.spin = self.progress
+            },
+          })
+          return () => {
+            root.current?.classList.remove('is-sticky')
+            motion.spin = 0
+          }
+        }
         root.current?.classList.add('is-pinned')
         const steps = gsap.utils.toArray<HTMLElement>('[data-step]')
         const dots = gsap.utils.toArray<HTMLElement>('[data-dot]')
@@ -97,8 +112,8 @@ export function Efficiency() {
   return (
     <section ref={root} id="eficiencia" className="group relative bg-deep" aria-labelledby="eficiencia-title">
       <h2 id="eficiencia-title" className="sr-only">Eficiência dos veículos elétricos</h2>
-      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-20 md:px-8 group-[.is-pinned]:h-svh group-[.is-pinned]:grid-rows-[42%_1fr] group-[.is-pinned]:py-0 group-[.is-pinned]:pt-16 md:grid-cols-2 md:group-[.is-pinned]:grid-rows-1">
-        <div className="relative order-1 h-[360px] group-[.is-pinned]:h-auto md:order-2 md:h-[520px]">
+      <div className="story-grid mx-auto grid max-w-7xl gap-8 px-5 py-20 md:px-8 group-[.is-pinned]:h-svh group-[.is-pinned]:grid-rows-[42%_1fr] group-[.is-pinned]:py-0 group-[.is-pinned]:pt-16 md:grid-cols-2 md:group-[.is-pinned]:grid-rows-1">
+        <div className="stage relative order-1 h-[360px] [--stage:var(--color-deep)] group-[.is-pinned]:h-auto md:order-2 md:h-[520px]">
           <Product3D mode="spin" label="Carregador Voltio Home em 3D, girando conforme a rolagem" className="absolute inset-0 h-full w-full" />
         </div>
 
@@ -113,7 +128,7 @@ export function Efficiency() {
             Energia que vira movimento
           </p>
 
-          <div className="space-y-12 group-[.is-pinned]:relative group-[.is-pinned]:mt-4 group-[.is-pinned]:min-h-[260px] md:group-[.is-pinned]:min-h-[340px] group-[.is-pinned]:space-y-0">
+          <div className="story space-y-12 group-[.is-pinned]:relative group-[.is-pinned]:mt-4 group-[.is-pinned]:min-h-[260px] md:group-[.is-pinned]:min-h-[340px] group-[.is-pinned]:space-y-0">
             {STEPS.map((s) => (
               <article key={s.kicker} data-step className="group-[.is-pinned]:absolute group-[.is-pinned]:inset-x-0 group-[.is-pinned]:top-0">
                 <p className="mb-3 text-sm font-semibold text-volt">{s.kicker}</p>

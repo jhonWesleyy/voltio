@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ALLOY, ALLOY_DARK, DISC, RUBBER } from './materials'
-import { box, merge, type P2, type P3, plate } from './geometry'
+import { box, merge, type P2, type P3, plate, soften } from './geometry'
 
 export type WheelStyle = 'sport' | 'heavy' | 'moto'
 type WheelParts = { tire: THREE.BufferGeometry; bright: THREE.BufferGeometry; dark: THREE.BufferGeometry; disc: THREE.BufferGeometry }
@@ -97,6 +97,12 @@ function buildWheel(r: number, w: number, style: WheelStyle): WheelParts {
     if (style === 'sport') {
       for (let i = 0; i < 5; i++) {
         const a = ((i + 0.5) / 5) * Math.PI * 2
+        // aletas aerodinâmicas escuras entre os raios
+        const blade = plate(
+          soften([[ri * 0.42, -ri * 0.1], [ri * 0.93, -ri * 0.3], [ri * 0.96, 0], [ri * 0.93, ri * 0.3], [ri * 0.42, ri * 0.1]], ri * 0.05),
+          w * 0.02, ri * 0.012, [soften([[ri * 0.6, -ri * 0.06], [ri * 0.84, -ri * 0.13], [ri * 0.84, ri * 0.13], [ri * 0.6, ri * 0.06]], ri * 0.04)],
+        )
+        dark.push(blade.translate(0, 0, face - w * 0.14).rotateZ(a))
         const nut = new THREE.CylinderGeometry(ri * 0.03, ri * 0.03, 0.012, 6)
         dark.push(nut.rotateX(Math.PI / 2).translate(Math.cos(a) * ri * 0.155, Math.sin(a) * ri * 0.155, hubZ + w * 0.065))
       }
