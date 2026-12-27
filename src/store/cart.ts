@@ -9,6 +9,26 @@ export type CartItem = {
   qty: number
 }
 
+/** O localStorage pode ter sido editado ou gravado por outra versão: só entra item com o formato certo. */
+const isCartItem = (v: unknown): v is CartItem => {
+  if (typeof v !== 'object' || v === null) return false
+  const i = v as Record<string, unknown>
+  return (
+    typeof i.id === 'string' &&
+    typeof i.name === 'string' &&
+    typeof i.variant === 'string' &&
+    Number.isFinite(i.price) &&
+    (i.price as number) >= 0 &&
+    Number.isSafeInteger(i.qty) &&
+    (i.qty as number) > 0
+  )
+}
+
+const savedItems = (saved: unknown): CartItem[] => {
+  const items = (saved as { items?: unknown } | null | undefined)?.items
+  return Array.isArray(items) ? items.filter(isCartItem) : []
+}
+
 type CartState = {
   items: CartItem[]
   open: boolean
@@ -45,7 +65,11 @@ export const useCart = create<CartState>()(
       setOpen: (open) => set(open ? { open, requested: false } : { open }),
       requestVisit: () => set({ items: [], requested: true }),
     }),
-    { name: 'voltio-cart', partialize: (s) => ({ items: s.items }) },
+    {
+      name: 'voltio-cart',
+      partialize: (s) => ({ items: s.items }),
+      merge: (saved, current) => ({ ...current, items: savedItems(saved) }),
+    },
   ),
 )
 
