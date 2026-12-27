@@ -122,8 +122,7 @@ npm run lint
 
 ## Limitações e próximos passos
 
-- Publicar na Vercel, com cabeçalhos de segurança, e medir de novo num aparelho real.
-- Validar o carrinho lido do `localStorage`.
+- Medir a performance de novo no site publicado, num aparelho real.
 - Escrever testes automatizados, começando por `src/lib/fleetSim.ts`, que não depende de React.
 - Testar com NVDA e VoiceOver.
 

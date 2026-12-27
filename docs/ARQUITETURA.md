@@ -129,7 +129,7 @@ O `id` de um item combina potência, cor e acabamento, como `home-11-volt-fosco`
 
 Com o painel aberto, o restante da página fica `inert` e o Lenis para. "Agendar visita técnica" esvazia o carrinho e mostra a confirmação, sem enviar nada.
 
-O conteúdo do `localStorage` ainda é lido sem validação de formato.
+Ao carregar, `store/cart.ts` confere o formato do que está no `localStorage` e descarta itens inválidos. Assim, um dado corrompido não derruba a página.
 
 ## Voltio Fleet: simulação da frota
 
@@ -208,5 +208,5 @@ O configurador, o 3D, o CTA e o carrinho passam a usar a cor sem outra mudança.
 ## O que ainda não existe
 
 - **Testes automatizados.** `fleetSim.ts` e as contas das calculadoras são os melhores pontos de partida.
-- **Integração contínua e deploy.** Os cabeçalhos de segurança devem entrar junto com o deploy.
+- **Integração contínua.** O deploy é feito na Vercel, com os cabeçalhos de segurança definidos em `vercel.json`. A CSP só aceita recursos do próprio site: ao usar fonte, script ou API de outro domínio, libere o endereço ali.
 - **Backend.** Se os formulários passarem a enviar dados, será preciso validar no servidor, recalcular preços, conter spam e tratar os dados conforme a LGPD.
