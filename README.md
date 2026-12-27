@@ -78,7 +78,22 @@ Vite em vez de Next.js porque o projeto é uma única página, sem rotas nem dad
 
 **Problema:** vista explodida e raio-x exigem controlar cada peça, e modelos prontos raramente vêm separados.
 
-**Solução:** o carregador e os cinco veículos são montados em código, com geometrias do Three.js. Explodir é mover grupos, e as células da bateria usam `InstancedMesh`. Em troca, os modelos têm menos detalhe do que um feito no Blender.
+**Solução:** o carregador e os cinco veículos são montados em código, com geometrias do Three.js. Explodir é mover grupos, e as células da bateria usam `InstancedMesh`. Em troca, a geometria é gerada no aparelho, ao abrir a página.
+
+### Realismo sem modelo pronto
+
+**Problema:** caixas e cilindros pareciam brinquedo, e um modelo pronto traria um carro de marca real, com licença a respeitar.
+
+**Solução:** cada carroceria virou uma superfície contínua gerada por curvas. Vidros, vãos de porta e faróis são desenhados em canvas e projetados na lataria pelo shader, sem peças coladas. A bateria ganhou bandeja, módulos, barramentos e centenas de células.
+
+| Por quadro, exterior | Antes | Depois |
+|---|---:|---:|
+| Carro, chamadas de desenho | 73 | **30** |
+| Carro, triângulos | 19 mil | 68 mil |
+| Caminhão, chamadas de desenho | 97 | **44** |
+| Caminhão, triângulos | 18 mil | 78 mil |
+
+São mais triângulos e menos chamadas, porque as peças com o mesmo material foram unidas. O tempo por quadro ainda precisa ser medido num celular real.
 
 ## Performance
 
@@ -93,9 +108,9 @@ O 3D fica num arquivo separado, carregado com `React.lazy`. Para medir o efeito,
 | Lighthouse Performance, celular | 54 | **64** |
 | Lighthouse Performance, desktop | 60 | 60 |
 
-Na versão com divisão, o 3D chega depois, em outros 275 KB (gzip). Lighthouse também deu 100 em Acessibilidade, Boas práticas e SEO.
+Na versão com divisão, o 3D chegava depois, em outros 275 KB (gzip); hoje são 288 KB. Lighthouse também deu 100 em Acessibilidade, Boas práticas e SEO.
 
-**Como foi medido:** Lighthouse 13.9.1, mediana de 3 execuções, servidor local com gzip, em 21/12/2026. A máquina **não tinha placa de vídeo**, então o WebGL rodou na CPU e o tempo de bloqueio ficou alto demais (acima de 16 s). Isso puxa a nota de Performance para baixo, por isso ela precisa ser medida de novo no deploy, num aparelho comum.
+**Como foi medido:** Lighthouse 13.9.1, mediana de 3 execuções, servidor local com gzip, em 21/12/2026, antes da revisão dos modelos 3D. A máquina **não tinha placa de vídeo**, então o WebGL rodou na CPU e o tempo de bloqueio ficou alto demais (acima de 16 s). Isso puxa a nota de Performance para baixo, por isso ela precisa ser medida de novo no deploy, num aparelho comum.
 
 Outras medidas no código: `dpr` limitado a 2 (1,5 em telas de toque), antialias desligado em telas de toque, sombras e ambiente calculados uma vez e simulação da frota parada fora da tela.
 
