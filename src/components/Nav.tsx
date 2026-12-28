@@ -41,7 +41,7 @@ export function Nav() {
 
   return (
     <header ref={bar} onKeyDown={onKeyDown} onBlur={onBlur} className="fixed inset-x-0 top-0 z-50 px-3 pt-3 md:px-5">
-      <nav className="glass mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 rounded-full !bg-ink/60 pl-5 pr-2 md:pl-6" aria-label="Principal">
+      <nav className="glass mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 rounded-full !bg-ink/90 pl-5 pr-2 md:pl-6" aria-label="Principal">
         <a href="#topo" onClick={(e) => (e.preventDefault(), scrollToTarget('#topo'))} aria-label="Voltio, início" className="flex items-center pointer-coarse:min-h-11">
           <Logo />
         </a>

@@ -83,14 +83,14 @@ export function Economy() {
               ))}
             </div>
 
-            <dl className="mt-8 grid grid-cols-2 gap-4 border-t border-white/5 pt-6">
+            <dl className="mt-8 grid gap-4 border-t sm:grid-cols-2 border-white/5 pt-6">
               <div>
                 <dt className="text-sm text-muted">Economia por ano</dt>
-                <dd className="mt-1 font-display text-4xl font-semibold tabular-nums text-volt md:text-5xl">{yearly}</dd>
+                <dd className="mt-1 font-display text-4xl font-semibold tabular-nums text-volt md:text-5xl lg:text-4xl xl:text-5xl">{yearly}</dd>
               </div>
               <div>
                 <dt className="text-sm text-muted">O carregador se paga em</dt>
-                <dd className="mt-1 font-display text-4xl font-semibold tabular-nums md:text-5xl">
+                <dd className="mt-1 font-display text-4xl font-semibold tabular-nums md:text-5xl lg:text-4xl xl:text-5xl">
                   {paybackText}
                 </dd>
               </div>

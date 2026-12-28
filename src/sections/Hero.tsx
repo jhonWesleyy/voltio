@@ -6,6 +6,7 @@ import { SessionCard } from '../components/SessionCard'
 import { motion } from '../lib/motion'
 import { isCoarsePointer } from '../lib/device'
 import { usePlayback } from '../store/playback'
+import { getColor, useConfigurator } from '../store/configurator'
 import { gsap, prefersReducedMotion, useGSAP, MOTION_OK } from '../lib/gsap'
 
 const FACTS = ['Até 22 kW na sua garagem', 'Instalação em um dia', 'Garantia de 3 anos']
@@ -13,6 +14,7 @@ const FACTS = ['Até 22 kW na sua garagem', 'Instalação em um dia', 'Garantia 
 export function Hero() {
   const root = useRef<HTMLElement>(null)
   const { paused, toggle } = usePlayback()
+  const colorName = getColor(useConfigurator((s) => s.color)).name.toLowerCase()
 
   useGSAP(
     () => {
@@ -56,7 +58,7 @@ export function Hero() {
           </div>
         </div>
         <div data-hero-stage className="relative z-40 h-[380px] sm:h-[460px] md:h-[600px]">
-          <Product3D mode="hero" label="Carregador Voltio Home em 3D: corpo grafite com tela, anel de status verde e cabo" className="absolute inset-0 h-full w-full" />
+          <Product3D mode="hero" label={`Carregador Voltio Home em 3D: corpo na cor ${colorName}, com tela, anel de status verde e cabo`} className="absolute inset-0 h-full w-full" />
           <SessionCard className="absolute bottom-2 left-0 hidden sm:block md:-left-4 md:bottom-[12%] xl:-left-[14%]" />
         </div>
       </div>
