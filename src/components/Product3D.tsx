@@ -2,13 +2,13 @@ import { Component, lazy, Suspense, useRef, type PointerEvent, type ReactNode } 
 import type { ChargerMode } from '../three/Charger'
 import { hasWebGL } from '../lib/device'
 import { drag, type DragKey } from '../lib/drag'
+import { useNearScene } from '../lib/nearScene'
 import { ChargerIllustration } from './ChargerIllustration'
 
 // O 3D (three + R3F + drei) fica num chunk separado, carregado sob demanda.
-const LazyView = lazy(() => import('../three').then((m) => ({ default: m.ChargerView })))
-const LazyVehicles = lazy(() => import('../three').then((m) => ({ default: m.VehicleView })))
-const LazyFleet = lazy(() => import('../three').then((m) => ({ default: m.FleetView })))
-const LazyScene = lazy(() => import('../three').then((m) => ({ default: m.Scene })))
+type Scenes = typeof import('../three')
+const load3D = (): Promise<Scenes> => import('../three')
+const LazyScene = lazy(() => load3D().then((m) => ({ default: m.Scene })))
 
 export const webglAvailable = typeof window !== 'undefined' && hasWebGL()
 
@@ -58,18 +58,17 @@ function useDrag(key: DragKey) {
   }
 }
 
-/** Moldura de uma cena 3D: o canvas é invisível para leitores de tela, então a descrição fica aqui. */
-function Stage3D({ label, className, fallback, dragKey, children }: { label: string; className: string; fallback: ReactNode; dragKey: DragKey; children: ReactNode }) {
+/**
+ * Moldura de uma cena 3D: o canvas é invisível para leitores de tela, então a descrição fica aqui.
+ * A cena só é montada quando chega perto da tela; até lá, fica a ilustração.
+ */
+function Stage3D({ label, className, fallback, dragKey, children }: { label: string; className: string; fallback: ReactNode; dragKey: DragKey; children: (scenes: Scenes) => ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
   const gestures = useDrag(dragKey)
+  const scenes = useNearScene(root, load3D, webglAvailable)
   return (
-    <div role="img" aria-label={label} className={webglAvailable ? `draggable ${className}` : className} {...(webglAvailable ? gestures : undefined)}>
-      {webglAvailable ? (
-        <Boundary fallback={fallback}>
-          <Suspense fallback={fallback}>{children}</Suspense>
-        </Boundary>
-      ) : (
-        fallback
-      )}
+    <div ref={root} role="img" aria-label={label} className={webglAvailable ? `draggable ${className}` : className} {...(webglAvailable ? gestures : undefined)}>
+      {scenes ? <Boundary fallback={fallback}>{children(scenes)}</Boundary> : fallback}
     </div>
   )
 }
@@ -84,7 +83,7 @@ export function Product3D({ mode, label, className = '' }: StageProps & { mode: 
   )
   return (
     <Stage3D dragKey={mode} label={label} className={className} fallback={fallback}>
-      <LazyView mode={mode} className="h-full w-full" />
+      {({ ChargerView }) => <ChargerView mode={mode} className="h-full w-full" />}
     </Stage3D>
   )
 }
@@ -92,7 +91,7 @@ export function Product3D({ mode, label, className = '' }: StageProps & { mode: 
 export function Vehicles3D({ label, className = '', fallback }: StageProps & { fallback: ReactNode }) {
   return (
     <Stage3D dragKey="vehicles" label={label} className={className} fallback={fallback}>
-      <LazyVehicles className="h-full w-full" />
+      {({ VehicleView }) => <VehicleView className="h-full w-full" />}
     </Stage3D>
   )
 }
@@ -100,7 +99,7 @@ export function Vehicles3D({ label, className = '', fallback }: StageProps & { f
 export function Fleet3D({ label, className = '', fallback }: StageProps & { fallback: ReactNode }) {
   return (
     <Stage3D dragKey="fleet" label={label} className={className} fallback={fallback}>
-      <LazyFleet className="h-full w-full" />
+      {({ FleetView }) => <FleetView className="h-full w-full" />}
     </Stage3D>
   )
 }
