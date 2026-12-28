@@ -376,6 +376,7 @@ export function FleetPlanner() {
                 <p className="text-muted">
                   Um especialista entra em contato em até um dia útil com o estudo para {count} {count === 1 ? FLEET[kind].short.toLowerCase() : 'veículos'}.
                 </p>
+                <p className="mt-2 text-xs text-muted">Projeto demonstrativo: nenhum dado foi enviado.</p>
               </div>
             ) : (
               <form onSubmit={onSubmit} className="mt-6 flex flex-1 flex-col gap-4">

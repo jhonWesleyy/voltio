@@ -71,7 +71,7 @@ export function Solutions() {
           Da garagem de casa à rede pública na rodovia.
         </RevealTitle>
         <p className="mt-4 max-w-xl text-paper-muted md:text-lg">
-          A mesma tecnologia em três escalas. O que muda é quanta potência cada lugar pede.
+          A mesma tecnologia em quatro escalas. O que muda é quanta potência cada lugar pede.
         </p>
 
         <div data-ladder className="mt-14">
