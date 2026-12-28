@@ -2,12 +2,9 @@ import { useState } from 'react'
 import { RangeField } from '../components/RangeField'
 import { RevealTitle } from '../components/RevealTitle'
 import { SettledStatus } from '../components/SettledStatus'
+import { calcEconomy, KM_PER_LITER, KWH_PER_100KM } from '../lib/economy'
 import { brl } from '../lib/format'
 import { getPower, useConfigurator } from '../store/configurator'
-
-/** Premissas do cálculo. Ficam visíveis na página para a conta ser verificável. */
-const KM_PER_LITER = 11 // carro compacto a gasolina, uso misto
-const KWH_PER_100KM = 16 // elétrico compacto, já com perdas da recarga
 
 const FACTS = [
   {
@@ -40,13 +37,10 @@ export function Economy() {
   const [tariff, setTariff] = useState(0.95)
   const power = getPower(useConfigurator((s) => s.power))
 
-  const gasMonth = (km / KM_PER_LITER) * fuel
-  const evMonth = (km * KWH_PER_100KM / 100) * tariff
-  const saving = gasMonth - evMonth
-  const payback = saving > 0 ? power.price / saving : Infinity
+  const { gasMonth, evMonth, savingYear, paybackMonths } = calcEconomy({ km, fuel, tariff, chargerPrice: power.price })
   const max = Math.max(gasMonth, 1)
-  const yearly = brl(Math.max(0, saving * 12))
-  const paybackText = Number.isFinite(payback) ? `${Math.max(1, Math.ceil(payback))} ${Math.ceil(payback) > 1 ? 'meses' : 'mês'}` : 'Não se paga'
+  const yearly = brl(savingYear)
+  const paybackText = Number.isFinite(paybackMonths) ? `${paybackMonths} ${paybackMonths > 1 ? 'meses' : 'mês'}` : 'Não se paga'
 
   return (
     <section id="economia" className="horizon relative bg-ink py-20 md:py-28" aria-labelledby="economia-title">
