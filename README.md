@@ -84,7 +84,7 @@ Vite em vez de Next.js porque o projeto é uma única página, sem rotas nem dad
 
 **Problema:** vista explodida e raio-x exigem controlar cada peça, e modelos prontos raramente vêm separados.
 
-**Solução:** o carregador e os cinco veículos são montados em código, com geometrias do Three.js. Explodir é mover grupos, e as células da bateria usam `InstancedMesh`. Em troca, a geometria é gerada no aparelho, ao abrir a página.
+**Solução:** o carregador e os cinco veículos são montados em código, com geometrias do Three.js. Explodir é mover grupos, e as células da bateria usam `InstancedMesh`. Em troca, a geometria é gerada no aparelho, quando cada cena se aproxima da tela.
 
 ### Realismo sem modelo pronto
 
@@ -117,6 +117,19 @@ O 3D fica num arquivo separado, carregado com `React.lazy`. Para medir o efeito,
 Na versão com divisão, o 3D chegava depois, em outros 275 KB (gzip); hoje são 289 KB, e o JS inicial, 150 KB. Lighthouse também deu 100 em Acessibilidade, Boas práticas e SEO.
 
 **Como foi medido:** Lighthouse 13.9.1, mediana de 3 execuções, servidor local com gzip, em 21/12/2026, antes da revisão dos modelos 3D. A máquina **não tinha placa de vídeo**, então o WebGL rodou na CPU e o tempo de bloqueio ficou alto demais (acima de 16 s). Isso puxa a nota de Performance para baixo, por isso ela precisa ser medida de novo no deploy, num aparelho comum.
+
+### Cenas montadas sob demanda
+
+Antes, as seis cenas eram montadas juntas na abertura e disputavam a thread principal com o título e o menu. Agora cada uma é montada quando chega a uma tela de distância, uma por vez e da mais próxima para a mais distante.
+
+| Na abertura | Antes | Depois |
+|---|---:|---:|
+| Maior travamento, desktop | 16,5 s | **3,2 s** |
+| Maior travamento, celular | 15,9 s | **3,0 s** |
+| Cenas montadas | 6 | 2 |
+| Dados de geometria enviados à GPU | 6 MB | 2 MB |
+
+Mediana de 3 execuções no Chromium, em 28/12/2026, com o celular emulado e também **sem placa de vídeo**. Os segundos só servem para comparar as duas versões. O custo não some: o que era pago na abertura passa a ser pago durante a rolagem, antes de cada cena aparecer.
 
 Outras medidas no código: `dpr` limitado a 2, menos células de bateria (e maiores) em telas de toque, sombras e ambiente calculados uma vez e simulação da frota parada fora da tela.
 

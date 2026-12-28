@@ -93,7 +93,7 @@ Exemplo de Veículos:
 
 Todas somam o giro de `drag`. Os gestos são lidos no elemento do DOM (`useDrag`, em `Product3D.tsx`), não no Canvas.
 
-Uma cena fora da tela não é desenhada, mas o loop do Canvas continua e os `useFrame` dela ainda rodam. Esses callbacks precisam ser baratos e não devem criar objetos a cada frame.
+Uma cena já montada que sai da tela não é desenhada, mas o loop do Canvas continua e os `useFrame` dela ainda rodam. Esses callbacks precisam ser baratos e não devem criar objetos a cada frame.
 
 ### Modelos
 
@@ -133,11 +133,20 @@ Em telas de toque, `cellsTouch` usa menos células, e maiores, para que continue
 flowchart TD
   A["Seção pede uma cena"] --> B{"Há WebGL?"}
   B -- Não --> F["Ilustração SVG"]
-  B -- Sim --> C["React.lazy baixa o arquivo do 3D"]
-  C -- Carregando --> F
+  B -- Sim --> N{"A até uma tela de distância?"}
+  N -- Não --> F
+  N -- Sim --> C["Espera o arquivo do 3D"]
   C -- Erro --> F
-  C -- Pronto --> D["Cena 3D"]
+  C -- Pronto --> Q["Fila: uma cena por vez"]
+  Q --> D["Cena 3D"]
 ```
+
+O arquivo do 3D começa a baixar na abertura, junto com o Canvas. O que espera é a montagem de cada cena, que gera geometria e compila shaders na thread principal. `useNearScene`, em `lib/nearScene.ts`, cuida disso:
+
+- **Antecedência:** a cena é montada a uma tela de distância, para estar pronta ao aparecer.
+- **Fila:** monta a mais próxima primeiro e deixa quadros livres entre uma e outra.
+- **Saltos:** uma seção que só passa rápido, como num clique do menu, não é montada.
+- **Permanência:** depois de montada, a cena não é desfeita.
 
 `Product3D.tsx` é a única ponte entre a interface e `src/three`. Importar `src/three` direto de uma seção, fora de `import type`, coloca o Three.js no JS inicial, que passa de 150 KB para mais de 420 KB (gzip).
 
@@ -203,6 +212,7 @@ Botões, chips, opções e sliders vêm de `Button`, `IconButton`, `Chip`, `Opti
 | Canvas único com `<View>` | Um só contexto WebGL | O Canvas cobre a página e exige cuidado com `z-index` |
 | Valores por frame fora do React | Nenhum re-render por scroll no 3D | Mudanças em `motion` não aparecem no React DevTools |
 | Modelos em código | Peças controláveis, nada extra para baixar | Mudar a forma exige editar curvas no código, e a geometria é gerada no aparelho |
+| Cena montada perto da tela | Abertura trava menos | O custo passa para a rolagem, e um salto pode mostrar a ilustração por um instante |
 | Mapa simulado | Sem chave de API nem custo | Não usa ruas nem trânsito reais |
 
 ## Regras ao mudar o código
