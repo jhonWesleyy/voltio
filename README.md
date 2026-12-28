@@ -131,6 +131,18 @@ Outras medidas no código: `dpr` limitado a 2, menos células de bateria (e maio
 
 A página passou por uma auditoria WCAG 2.1 AA, e os 18 problemas encontrados foram corrigidos. Ainda falta testar com um leitor de tela real.
 
+## Testes
+
+[![CI](https://github.com/jhonWesleyy/voltio/actions/workflows/ci.yml/badge.svg)](https://github.com/jhonWesleyy/voltio/actions/workflows/ci.yml)
+
+Os testes usam Vitest e Testing Library e cobrem o que daria um resultado errado sem quebrar a página:
+
+- **Carrinho:** quantidades, total, pedido de visita e dados inválidos no `localStorage`.
+- **Calculadoras:** economia, prazo de retorno e dimensionamento da garagem.
+- **Simulação da frota:** menor caminho, escolha da estação, troca de rota quando ela lota e dez minutos simulados sem vaga negativa nem bateria fora do limite.
+
+A cada pull request, o GitHub Actions roda lint, testes e build. As cenas 3D e as animações não têm teste automático.
+
 ## Rodar localmente
 
 ```bash
@@ -139,12 +151,12 @@ npm run dev      # desenvolvimento
 npm run build    # checagem de tipos e build em dist/
 npm run preview  # serve o build
 npm run lint
+npm test         # testes, uma vez (npm run test:watch repete ao salvar)
 ```
 
 ## Limitações e próximos passos
 
 - Medir a performance de novo no site publicado, num aparelho real.
-- Escrever testes automatizados, começando por `src/lib/fleetSim.ts`, que não depende de React.
 - Testar com NVDA e VoiceOver.
 
 ## Fontes dos números
