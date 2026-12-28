@@ -226,5 +226,5 @@ O configurador, o 3D, o CTA e o carrinho passam a usar a cor sem outra mudança.
 ## O que ainda não existe
 
 - **Testes automatizados.** `fleetSim.ts` e as contas das calculadoras são os melhores pontos de partida.
-- **Integração contínua.** O deploy é feito na Vercel, com os cabeçalhos de segurança definidos em `vercel.json`. A CSP só aceita recursos do próprio site: ao usar fonte, script ou API de outro domínio, libere o endereço ali.
+- **Integração contínua.** O deploy é feito na Vercel, com os cabeçalhos de segurança definidos em `vercel.json`. A CSP só aceita recursos do próprio site: ao usar fonte, script ou API de outro domínio, libere o endereço ali. Os arquivos de `/assets` têm hash no nome e ficam em cache por um ano; `index.html` e `og.jpg` são sempre revalidados.
 - **Backend.** Se os formulários passarem a enviar dados, será preciso validar no servidor, recalcular preços, conter spam e tratar os dados conforme a LGPD.
