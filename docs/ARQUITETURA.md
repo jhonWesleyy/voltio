@@ -29,7 +29,7 @@ flowchart LR
 | `src/components` | Peças reutilizáveis de interface, carrinho, navegação e a ponte com o 3D (`Product3D.tsx`) |
 | `src/three` | Cenas, modelos, luzes e câmeras. É o conteúdo do arquivo carregado sob demanda |
 | `src/store` | Estado global em Zustand |
-| `src/lib` | Código sem interface: configuração do GSAP, scroll suave, valores por frame, simulação da frota |
+| `src/lib` | Código sem interface: configuração do GSAP, scroll suave, valores por frame, contas das calculadoras, simulação da frota |
 
 `App.tsx` monta a página nesta ordem: navegação, seções, painel do carrinho e, por último, o Canvas 3D.
 
@@ -183,15 +183,15 @@ stateDiagram-v2
 
 ## Cálculos
 
-As premissas aparecem na própria página, para o visitante poder conferir.
+As contas são funções puras em `src/lib`, sem React, e as seções só mostram o resultado. As premissas aparecem na própria página, para o visitante poder conferir.
 
-**Economia** (`sections/Economy.tsx`), com 11 km/L e 16 kWh/100 km:
+**Economia** (`lib/economy.ts`), com 11 km/L e 16 kWh/100 km:
 
 - Gasolina por mês = km ÷ 11 × preço do litro
 - Energia por mês = km × 16 ÷ 100 × tarifa
 - Prazo de retorno = preço do carregador ÷ economia mensal, sem incluir a instalação
 
-**Planejador de frota** (`FleetPlanner`, em `sections/Fleet.tsx`), com 92% de eficiência na recarga:
+**Planejador de frota** (`lib/fleetPlan.ts`), com 92% de eficiência na recarga:
 
 - Energia por noite = veículos × km por dia × kWh/km ÷ 0,92
 - Carregadores = energia ÷ (potência × horas paradas), arredondado para cima e limitado ao número de veículos
@@ -233,8 +233,15 @@ Inclua um item em `COLORS`, em `src/store/configurator.ts`:
 
 O configurador, o 3D, o CTA e o carrinho passam a usar a cor sem outra mudança.
 
+## Testes, CI e deploy
+
+Cada teste fica ao lado do arquivo que verifica, com o sufixo `.test.ts` ou `.test.tsx`, e roda no Vitest. Os que precisam de DOM pedem o jsdom na primeira linha. Os de componente importam também `src/test/matchMedia.ts`, que simula movimento reduzido para o GSAP não atrasar o resultado.
+
+`.github/workflows/ci.yml` roda lint, testes e build em cada pull request e em cada push na `main`.
+
+O deploy é feito na Vercel, com os cabeçalhos de segurança definidos em `vercel.json`. A CSP só aceita recursos do próprio site: ao usar fonte, script ou API de outro domínio, libere o endereço ali. Os arquivos de `/assets` têm hash no nome e ficam em cache por um ano; `index.html` e `og.jpg` são sempre revalidados.
+
 ## O que ainda não existe
 
-- **Testes automatizados.** `fleetSim.ts` e as contas das calculadoras são os melhores pontos de partida.
-- **Integração contínua.** O deploy é feito na Vercel, com os cabeçalhos de segurança definidos em `vercel.json`. A CSP só aceita recursos do próprio site: ao usar fonte, script ou API de outro domínio, libere o endereço ali. Os arquivos de `/assets` têm hash no nome e ficam em cache por um ano; `index.html` e `og.jpg` são sempre revalidados.
+- **Testes do 3D e das animações.** Hoje são conferidos no navegador, nos três modos de scroll.
 - **Backend.** Se os formulários passarem a enviar dados, será preciso validar no servidor, recalcular preços, conter spam e tratar os dados conforme a LGPD.

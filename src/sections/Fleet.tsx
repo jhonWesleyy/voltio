@@ -6,6 +6,7 @@ import { OptionCard } from '../components/OptionCard'
 import { RangeField } from '../components/RangeField'
 import { SettledStatus } from '../components/SettledStatus'
 import { RevealTitle } from '../components/RevealTitle'
+import { CHARGE_EFF, CO2_PER_LITER, DAYS_PER_YEAR, energyPerVehicle, FLEET, planFleet, type FleetKind } from '../lib/fleetPlan'
 import { motion } from '../lib/motion'
 import { scrollToTarget } from '../lib/smoothScroll'
 import { StageMeter } from '../components/StageMeter'
@@ -13,29 +14,10 @@ import {
   alignToSteps, gsap, sceneMode, ScrollTrigger, stepsToStory, storyTrigger, useGSAP, SCENE_CONDITIONS, type SceneMode,
 } from '../lib/gsap'
 
-/**
- * Valores típicos da categoria, arredondados e sem marca. Servem para mostrar
- * a ordem de grandeza, não para dimensionar um projeto real.
- */
-export const FLEET = {
-  van: {
-    name: 'Van de entrega', short: 'Van', battery: 80, kwhPerKm: 0.3, kmDay: 150, depotKw: 60, kmPerLiter: 9,
-    where: 'no assoalho', extra: 'Recarga na base durante a noite',
-  },
-  bus: {
-    name: 'Ônibus urbano de 12 m', short: 'Ônibus', battery: 350, kwhPerKm: 1.2, kmDay: 220, depotKw: 150, kmPerLiter: 2.3,
-    where: 'no teto', extra: 'Pantógrafo no terminal para completar em minutos',
-  },
-  truck: {
-    name: 'Caminhão pesado', short: 'Caminhão', battery: 540, kwhPerKm: 1.3, kmDay: 300, depotKw: 350, kmPerLiter: 2.5,
-    where: 'nas laterais do chassi', extra: 'Na estrada, padrão MCS de até 3,75\u00a0MW',
-  },
-} as const
-type Kind = keyof typeof FLEET
+type Kind = FleetKind
 const KINDS: Kind[] = ['van', 'bus', 'truck']
 /** Em que ponto da animação começa cada texto de STEPS, mais o fim. */
 const STOPS = [0, 0.1, 1 / 3, 1 / 3 + 0.1, 2 / 3, 2 / 3 + 0.1, 1]
-const CHARGE_EFF = 0.92 // perdas da conversão AC/DC até a bateria
 
 const STEPS: { kind: Kind; title: string; body: string }[] = [
   { kind: 'van', title: 'Vans de entrega rodam a cidade e dormem na base.', body: 'Rota previsível e volta garantida para a garagem. É o caso mais simples de eletrificar.' },
@@ -70,7 +52,7 @@ function FleetIllustration({ kind }: { kind: Kind }) {
 /** Números do veículo. Com `live`, mostra também a carga conforme o scroll. */
 function FleetPanel({ kind, live = false }: { kind: Kind; live?: boolean }) {
   const v = FLEET[kind]
-  const daily = (v.kmDay * v.kwhPerKm) / CHARGE_EFF
+  const daily = energyPerVehicle(kind, v.kmDay)
   return (
     <div className="glass mt-2 rounded-panel-sm p-4 md:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -266,14 +248,7 @@ export function FleetPlanner() {
     setKm(FLEET[k].kmDay)
   }
 
-  const perVehicle = (km * v.kwhPerKm) / CHARGE_EFF
-  const total = perVehicle * count
-  const chargers = Math.min(count, Math.max(1, Math.ceil(total / (v.depotKw * hours))))
-  // sem gestão: um carregador por vaga e todos começam juntos quando a frota chega
-  const peakRaw = count * v.depotKw
-  const peakManaged = Math.min(peakRaw, total / hours)
-  const dieselYear = (count * km * 300) / v.kmPerLiter
-  const co2Year = (dieselYear * 2.6) / 1000
+  const { total, chargers, peakRaw, peakManaged, dieselYear, co2Year } = planFleet({ kind, count, km, hours })
 
   const energy = total >= 1000 ? `${num(total / 1000, 1)} MWh` : `${num(total)} kWh`
   const units = `${chargers} ${chargers === 1 ? 'unidade' : 'unidades'}`
@@ -360,8 +335,8 @@ export function FleetPlanner() {
               </p>
             </div>
             <p className="mt-6 text-xs leading-relaxed text-muted">
-              Premissas: {num(v.kwhPerKm * 100)} kWh a cada 100 km, {Math.round(CHARGE_EFF * 100)}% de eficiência na recarga, 300 dias de operação por ano,
-              diesel a {num(v.kmPerLiter, 1)} km/L e 2,6 kg de CO₂ por litro. A gestão de carga distribui a recarga pela janela disponível e evita contratar demanda que só seria usada por alguns minutos.
+              Premissas: {num(v.kwhPerKm * 100)} kWh a cada 100 km, {Math.round(CHARGE_EFF * 100)}% de eficiência na recarga, {DAYS_PER_YEAR} dias de operação por ano,
+              diesel a {num(v.kmPerLiter, 1)} km/L e {num(CO2_PER_LITER, 1)} kg de CO₂ por litro. A gestão de carga distribui a recarga pela janela disponível e evita contratar demanda que só seria usada por alguns minutos.
             </p>
           </div>
 
